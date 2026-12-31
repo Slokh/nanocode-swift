@@ -182,7 +182,7 @@ if arguments.first == "remote" {
   case (.vercel, nil): RemoteServer.vercel(token: token)
   }
   let provider = Provider(rawValue: ProcessInfo.processInfo.environment["NANOCODE_PROVIDER"] ?? "claude") ?? .claude
-  let model = ProcessInfo.processInfo.environment["NANOCODE_MODEL"] ?? ({ switch provider { case .claude: "claude-haiku-5-5"; case .codex: "gpt-6-luna"; case .antigravity: "gemini-4-neon" } }())
+  let model = ProcessInfo.processInfo.environment["NANOCODE_MODEL"] ?? ({ switch provider { case .claude: "claude-haiku-5-5"; case .codex: "gpt-6-luna"; case .antigravity: "gemini-4-neon"; case .pi: "claude-haiku-5-5" } }())
   let store = try RemoteStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("nanocode-console-remote", isDirectory: true))
   let prompts = values.dropFirst().isEmpty ? ["Run a JavaScript cell that prints 6 * 7, then say the result in one sentence."] : Array(values.dropFirst())
   let session = RemoteSession.create(server: server, store: store, provider: provider, model: model, thinking: "low")

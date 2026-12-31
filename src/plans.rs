@@ -221,6 +221,8 @@ pub async fn chatgpt_auth(host: &Arc<Host>) -> Result<OpenAiAuth, String> {
     chatgpt(host).await?.authorization().await.map_err(text)
 }
 
+const NO_PI_PLAN: &str = "the pi provider takes an Anthropic API key or an app-supplied model, not a plan sign-in";
+
 pub async fn sign_in(
     host: &Arc<Host>,
     provider: Provider,
@@ -240,6 +242,7 @@ pub async fn sign_in(
             chatgpt(host).await?.start_login().await.map_err(text)?,
         )),
         Provider::Antigravity => Err(crate::config::no_google_plan()),
+        Provider::Pi => Err(NO_PI_PLAN.to_owned()),
     }
 }
 
@@ -256,6 +259,7 @@ pub async fn status(host: &Arc<Host>, provider: Provider) -> Result<Value, Strin
             chatgpt(host).await?.status().await.map_err(text)?,
         )),
         Provider::Antigravity => Err(crate::config::no_google_plan()),
+        Provider::Pi => Err(NO_PI_PLAN.to_owned()),
     }
 }
 
@@ -264,6 +268,7 @@ pub async fn sign_out(host: &Arc<Host>, provider: Provider) -> Result<Value, Str
         Provider::Claude => claude(host)?.logout().await.map_err(text)?,
         Provider::Codex => chatgpt(host).await?.logout().await.map_err(text)?,
         Provider::Antigravity => return Err(crate::config::no_google_plan()),
+        Provider::Pi => return Err(NO_PI_PLAN.to_owned()),
     }
     Ok(Value::Null)
 }

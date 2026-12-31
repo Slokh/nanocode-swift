@@ -39,6 +39,7 @@ enum Style: String, CaseIterable, Identifiable {
     case .codex: self = .chatgpt
     case .claude: self = .claude
     case .antigravity: self = .gemini
+    case .pi: self = .claude
     }
   }
 

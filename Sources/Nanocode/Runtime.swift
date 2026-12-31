@@ -142,6 +142,29 @@ public struct HostTool: Sendable {
   }
 }
 
+public struct ModelRequest: Sendable {
+  public let method: String
+  public let url: String
+  public let headers: [String: String]
+  public let body: String
+}
+
+public struct ModelResponse: Sendable {
+  public let status: Int
+  public let headers: [String: String]
+  public let body: String
+
+  public init(status: Int = 200, headers: [String: String] = [:], body: String) {
+    self.status = status
+    self.headers = headers
+    self.body = body
+  }
+
+  var json: JSON {
+    ["status": .number(Double(status)), "headers": .object(headers.mapValues(JSON.string)), "body": .string(body)]
+  }
+}
+
 struct Pointer: @unchecked Sendable {
   let raw: OpaquePointer
 }
@@ -158,6 +181,7 @@ final class Router: @unchecked Sendable {
     var approve: (@Sendable (ApprovalRequest) async -> ApprovalDecision)?
     var subscriptions: (any SubscriptionStore)?
     var willEdit: (@Sendable (_ sessionID: String, _ paths: [String]) async -> Void)?
+    var model: (@Sendable (ModelRequest) async throws -> ModelResponse)?
     var stopped = false
   }
 
@@ -288,6 +312,25 @@ final class Router: @unchecked Sendable {
       Task.detached { [weak self] in
         await willEdit?(body["session_id"]?.string ?? "", body["paths"]?.array?.compactMap(\.string) ?? [])
         self?.send(["command": ["reply": ["id": .number(Double(id)), "ok": .null]]])
+      }
+      return
+    }
+    if call["kind"]?.string == "model" {
+      guard let model = state.withLock({ $0.model }) else {
+        send(["command": ["reply": ["id": .number(Double(id)), "error": "this app supplies no model"]]])
+        return
+      }
+      let request = ModelRequest(
+        method: body["method"]?.string ?? "", url: body["url"]?.string ?? "",
+        headers: (body["headers"]?.object ?? [:]).compactMapValues(\.string), body: body["body"]?.string ?? "")
+      Task.detached { [weak self] in
+        let reply: JSON
+        do {
+          reply = ["id": .number(Double(id)), "ok": try await model(request).json]
+        } catch {
+          reply = ["id": .number(Double(id)), "error": .string(error.localizedDescription)]
+        }
+        self?.send(["command": ["reply": reply]])
       }
       return
     }
@@ -427,6 +470,10 @@ public final class NanocodeRuntime: @unchecked Sendable {
 
   public func setEditObserver(_ willEdit: @escaping @Sendable (_ sessionID: String, _ paths: [String]) async -> Void) {
     router.state.withLock { $0.willEdit = willEdit }
+  }
+
+  public func setModel(_ model: @escaping @Sendable (ModelRequest) async throws -> ModelResponse) {
+    router.state.withLock { $0.model = model }
   }
 
   public var events: AsyncStream<RuntimeEvent> { router.subscribe() }
