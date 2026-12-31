@@ -314,6 +314,11 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
             builder = builder.instructions(instructions.clone());
         }
     }
+    if config.provider != Provider::Pi
+        && (config.system_prompt.is_some() || config.output_schema.is_some() || config.max_model_calls.is_some())
+    {
+        return Err("system_prompt, output_schema and max_model_calls work only with the pi provider".to_owned());
+    }
     if config.provider == Provider::Pi {
         if config.workspace_tools != WorkspaceTools::None {
             return Err("the pi provider takes host tools only: set workspace tools to none".to_owned());

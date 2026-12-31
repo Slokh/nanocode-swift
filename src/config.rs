@@ -203,6 +203,12 @@ pub struct Configuration {
     #[serde(default)]
     pub instructions: Option<String>,
     #[serde(default)]
+    pub system_prompt: Option<String>,
+    #[serde(default)]
+    pub output_schema: Option<serde_json::Value>,
+    #[serde(default)]
+    pub max_model_calls: Option<u32>,
+    #[serde(default)]
     pub endpoint: Option<String>,
     #[serde(default)]
     pub auth: Auth,
@@ -476,6 +482,15 @@ pub fn pi_harness(
     }
     if let Some(max_tokens) = config.max_tokens {
         harness = harness.max_output_tokens(max_tokens);
+    }
+    if let Some(prompt) = &config.system_prompt {
+        harness = harness.system_prompt(prompt.clone());
+    }
+    if let Some(schema) = &config.output_schema {
+        harness = harness.output_schema(schema.clone());
+    }
+    if let Some(calls) = config.max_model_calls {
+        harness = harness.max_model_calls(calls);
     }
     Ok(harness)
 }
