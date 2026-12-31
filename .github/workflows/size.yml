@@ -1,10 +1,10 @@
-name: size
+name: mac-dist
 on:
   push:
-    branches: [release-size]
+    branches: [mac-dist]
   workflow_dispatch:
 jobs:
-  size:
+  build:
     runs-on: macos-26
     timeout-minutes: 300
     steps:
@@ -13,37 +13,28 @@ jobs:
           path: nanocode-swift
       - uses: actions/checkout@v4
         with:
-          repository: nanocodexyz/nanocode
-          ref: 14d159e59081333d082f16bfbf1183ff2d2ae2a7
+          repository: Slokh/nanocodex
+          ref: pi-system-prompt-14d159e
           path: nanocodex
-      - name: Toolchains
-        run: |
-          sw_vers; xcodebuild -version; sysctl -n hw.ncpu
-          cd nanocode-swift && rustup show
-      - name: Library (dist profile, macOS arm64 and iOS)
+      - name: Library (dist profile, macOS arm64)
         working-directory: nanocode-swift
         env:
           PROFILE: release
-          PLATFORMS: macos ios
+          PLATFORMS: macos
           CARGO_BUILD_RUSTC_WRAPPER: ""
           RUSTC_WRAPPER: ""
           CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP: none
           CARGO_PROFILE_DIST_BUILD_OVERRIDE_STRIP: none
         run: time scripts/build-ffi.sh
-      - name: Apps
-        working-directory: nanocode-swift/Examples/AppleModel
+      - name: Package
         run: |
-          swift build -c release --arch arm64
-          cp .build/release/AppleModel /tmp/mac && strip -x /tmp/mac
-          xcodebuild -scheme AppleModel -destination 'generic/platform=iOS' -configuration Release ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -derivedDataPath /tmp/dd build -quiet
-          find /tmp/dd/Build/Products -name AppleModel -type f -perm -111 -exec cp {} /tmp/ios \;
-          mkdir -p /tmp/hello && cd /tmp/hello && echo 'print("hi")' > main.swift && swiftc -O main.swift -o hello && strip -x hello
-      - name: Sizes
-        run: |
-          {
-            echo '```'
-            find nanocode-swift/build/NanocodeFFI.xcframework -name '*.a' -exec ls -l {} \;
-            ls -l /tmp/mac /tmp/ios /tmp/hello/hello
-            size -m /tmp/mac | tail -5
-            echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          cd nanocode-swift/build && ditto -c -k --keepParent NanocodeFFI.xcframework /tmp/NanocodeFFI.xcframework.zip
+          ls -l /tmp/NanocodeFFI.xcframework.zip
+          shasum -a 256 /tmp/NanocodeFFI.xcframework.zip | tee -a "$GITHUB_STEP_SUMMARY"
+          git -C "$GITHUB_WORKSPACE/nanocode-swift" rev-parse HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+          git -C "$GITHUB_WORKSPACE/nanocodex" rev-parse HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NanocodeFFI-macos-dist
+          path: /tmp/NanocodeFFI.xcframework.zip
+          retention-days: 14
