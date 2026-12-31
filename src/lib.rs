@@ -9,6 +9,7 @@ mod config;
 mod files;
 mod hand;
 mod mcp;
+mod model;
 mod payments;
 mod plans;
 mod runner;

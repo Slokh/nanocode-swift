@@ -13,6 +13,7 @@ use nanocode::{
     NanocodeError, Origin, SubagentControl, Thinking, Tool, Tools,
     agent::input::UserInput,
     antigravity::GoogleBuilder as _,
+    pi::PiBuilder as _,
     backend::Prompt,
     backend::ToolCollection as _,
     durability::{
@@ -229,7 +230,7 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
     let mut builder = Nanocode::builder();
     let claude_client = match config.provider {
         Provider::Claude => Some(crate::config::claude_client(host, &config, &host.payments)?),
-        Provider::Codex | Provider::Antigravity => None,
+        Provider::Codex | Provider::Antigravity | Provider::Pi => None,
     };
     if let Some(client) = &claude_client {
         let mut tools = config.workspace_tools(Provider::Claude, &host.shell)?;
@@ -312,6 +313,19 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
         if let Some(instructions) = &config.instructions {
             builder = builder.instructions(instructions.clone());
         }
+    }
+    if config.provider == Provider::Pi {
+        if config.workspace_tools != WorkspaceTools::None {
+            return Err("the pi provider takes host tools only: set workspace tools to none".to_owned());
+        }
+        let mut tools = config.workspace_tools(Provider::Pi, &host.shell)?;
+        if let Some(gate) = &gate {
+            tools = gate.tools(tools, workspace.clone(), false)?;
+        }
+        for tool in &shared {
+            tools = tools.add_shared_tool(Arc::clone(tool)).map_err(text)?;
+        }
+        builder = builder.pi(crate::config::pi_harness(host, &config, tools)?);
     }
     if config.subagents == Some(false) {
         builder = builder.without_subagents();
