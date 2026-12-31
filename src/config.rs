@@ -203,6 +203,8 @@ pub struct Configuration {
     #[serde(default)]
     pub instructions: Option<String>,
     #[serde(default)]
+    pub system_prompt: Option<String>,
+    #[serde(default)]
     pub endpoint: Option<String>,
     #[serde(default)]
     pub auth: Auth,
@@ -476,6 +478,9 @@ pub fn pi_harness(
     }
     if let Some(max_tokens) = config.max_tokens {
         harness = harness.max_output_tokens(max_tokens);
+    }
+    if let Some(prompt) = &config.system_prompt {
+        harness = harness.system_prompt(prompt.clone());
     }
     Ok(harness)
 }
