@@ -1,0 +1,49 @@
+name: size
+on:
+  push:
+    branches: [release-size]
+  workflow_dispatch:
+jobs:
+  size:
+    runs-on: macos-26
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: nanocode-swift
+      - uses: actions/checkout@v4
+        with:
+          repository: nanocodexyz/nanocode
+          ref: 14d159e59081333d082f16bfbf1183ff2d2ae2a7
+          path: nanocodex
+      - name: Toolchains
+        run: |
+          sw_vers; xcodebuild -version; sysctl -n hw.ncpu
+          cd nanocode-swift && rustup show
+      - name: Library (dist profile, macOS arm64 and iOS)
+        working-directory: nanocode-swift
+        env:
+          PROFILE: release
+          PLATFORMS: macos ios
+          CARGO_BUILD_RUSTC_WRAPPER: ""
+          RUSTC_WRAPPER: ""
+          CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP: none
+          CARGO_PROFILE_DIST_BUILD_OVERRIDE_STRIP: none
+        run: time scripts/build-ffi.sh
+      - name: Apps
+        working-directory: nanocode-swift/Examples/AppleModel
+        run: |
+          swift build -c release --arch arm64
+          cp .build/release/AppleModel /tmp/mac && strip -x /tmp/mac
+          xcodebuild -scheme AppleModel -destination 'generic/platform=iOS' -configuration Release ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -derivedDataPath /tmp/dd build -quiet
+          find /tmp/dd/Build/Products -name AppleModel -type f -perm -111 -exec cp {} /tmp/ios \;
+          mkdir -p /tmp/hello && cd /tmp/hello && echo 'print("hi")' > main.swift && swiftc -O main.swift -o hello && strip -x hello
+      - name: Sizes
+        run: |
+          {
+            echo '```'
+            find nanocode-swift/build/NanocodeFFI.xcframework -name '*.a' -exec ls -l {} \;
+            ls -l /tmp/mac /tmp/ios /tmp/hello/hello
+            size -m /tmp/mac | tail -5
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
