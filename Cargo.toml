@@ -25,7 +25,6 @@ nanocode-tool-runtime = { path = "../nanocodex/crates/integrations/tool-runtime"
 nanocode-mcp = { path = "../nanocodex/crates/core/mcp" }
 nanocode-mcp-tools = { path = "../nanocodex/crates/integrations/mcp-tools" }
 nanocode-http = { path = "../nanocodex/crates/core/http" }
-nanocode-python = { path = "../nanocodex/crates/core/python" }
 mpp = { version = "0.17.1", default-features = false, features = ["client", "tempo", "sqlite", "reqwest-rustls-tls-no-provider"] }
 async-trait = "0.1.89"
 base64 = "0.22"
@@ -36,9 +35,7 @@ k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"]
 libc = "0.2.186"
 rand = "0.9"
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "stream", "rustls-no-provider"] }
-rquickjs = "0.14.0"
 rusqlite = { version = "0.38", features = ["bundled"] }
-wasmi = { version = "2.0.0", default-features = false, features = ["std", "validate", "stable", "auto-dispatch"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 sha1 = "0.11.0"
@@ -55,7 +52,7 @@ nanocode-psh-embedded = { path = "../nanocodex/crates/integrations/psh-embedded"
 psh = { path = "../nanocodex/crates/patches/psh/crates/psh" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-rquickjs = { version = "0.14.0", features = ["bindgen"] }
+libc = "0.2.186"
 
 [patch.crates-io]
 pymath = { path = "../nanocodex/crates/patches/pymath" }
