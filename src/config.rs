@@ -7,6 +7,7 @@ use nanocode::{
     antigravity::{AntigravityHarness, AuthMethod, Client, DEFAULT_MODEL, Endpoint, GoogleConfig},
     claude::ClaudeEnvironment,
     codex::{OpenAiAuth, transport::ResponsesTransport},
+    pi::{AnthropicEndpoint, PiHarness},
 };
 use serde::Deserialize;
 
@@ -28,6 +29,7 @@ pub enum Provider {
     Claude,
     Codex,
     Antigravity,
+    Pi,
 }
 
 impl Provider {
@@ -36,6 +38,7 @@ impl Provider {
             Self::Claude => ModelSelection::Claude(ClaudeModel::Haiku55),
             Self::Codex => ModelSelection::Codex(Model::Luna),
             Self::Antigravity => AntigravityHarness::selection(DEFAULT_MODEL),
+            Self::Pi => nanocode::pi::PiHarness::selection(nanocode::pi::DEFAULT_MODEL),
         }
     }
 
@@ -44,6 +47,7 @@ impl Provider {
             Self::Claude => "claude",
             Self::Codex => "codex",
             Self::Antigravity => "antigravity",
+            Self::Pi => "pi",
         }
     }
 }
@@ -60,6 +64,7 @@ pub enum Auth {
     #[default]
     Tempo,
     Google(GoogleCredentials),
+    Host,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -256,6 +261,7 @@ impl Configuration {
                 .map(ModelSelection::Codex)
                 .map_err(|error| format!("model {model}: {error}"))?,
             Provider::Antigravity => AntigravityHarness::selection(model),
+            Provider::Pi => nanocode::pi::PiHarness::selection(model),
         };
         selection
             .validate()
@@ -349,6 +355,10 @@ fn not_google(provider: &str) -> String {
     format!("Google credentials work only with the antigravity provider, not {provider}")
 }
 
+fn not_host(provider: &str) -> String {
+    format!("an app-supplied model works only with the pi provider, not {provider}")
+}
+
 pub fn no_google_plan() -> String {
     NO_GOOGLE_PLAN.to_owned()
 }
@@ -409,6 +419,7 @@ pub async fn google_harness(
             AuthMethod::Gateway
         }
         Auth::Plan => return Err(NO_GOOGLE_PLAN.to_owned()),
+        Auth::Host => return Err(not_host("antigravity")),
         Auth::Tempo | Auth::Headers(_) => {
             return Err("the antigravity provider takes a Gemini API key or Google credentials (Vertex AI, Vertex AI express mode or an LLM gateway)".to_owned());
         }
@@ -425,6 +436,48 @@ pub async fn google_harness(
     Ok(AntigravityHarness::from(google)
         .endpoint(endpoint)
         .app_data(host.data_dir.join("antigravity")))
+}
+
+pub fn pi_harness(
+    host: &Arc<crate::bridge::Host>,
+    config: &Configuration,
+    tools: Tools,
+) -> Result<PiHarness, String> {
+    let base = config
+        .endpoint
+        .clone()
+        .unwrap_or_else(|| nanocode::pi::DEFAULT_ANTHROPIC_BASE_URL.to_owned());
+    let (endpoint, sender): (_, Arc<dyn nanocode_http::layer::Sender>) = match &config.auth {
+        Auth::Host => (
+            AnthropicEndpoint {
+                base_url: base,
+                api_key: None,
+                subscription: false,
+            },
+            Arc::new(crate::model::HostSender(Arc::downgrade(host))),
+        ),
+        Auth::ApiKey(key) => (
+            AnthropicEndpoint {
+                base_url: base,
+                api_key: Some(key.clone()),
+                subscription: false,
+            },
+            nanocode::pi::native_sender().map_err(|error| error.to_string())?,
+        ),
+        _ => return Err("the pi provider takes an Anthropic API key or an app-supplied model".to_owned()),
+    };
+    let mut harness = PiHarness::new()
+        .anthropic(endpoint)
+        .sender(sender)
+        .headless(true)
+        .tools(tools);
+    if let Some(instructions) = &config.instructions {
+        harness = harness.instructions(instructions.clone());
+    }
+    if let Some(max_tokens) = config.max_tokens {
+        harness = harness.max_output_tokens(max_tokens);
+    }
+    Ok(harness)
 }
 
 pub fn claude_client(
@@ -461,6 +514,7 @@ pub fn claude_client(
                 .with_http_layer(payments.layer(Service::Anthropic, &url)?)
         }
         Auth::Google(_) => return Err(not_google("claude")),
+        Auth::Host => return Err(not_host("claude")),
     })
 }
 
@@ -507,6 +561,7 @@ pub async fn codex_client(
                 .http_layer(payments.layer(Service::OpenAi, &base)?)
         }
         Auth::Google(_) => return Err(not_google("codex")),
+        Auth::Host => return Err(not_host("codex")),
     };
     builder
         .model(model)
@@ -528,7 +583,7 @@ pub fn codex_web_search(
             _ => OPENAI_API.to_owned(),
         });
     let transport: Arc<dyn nanocode::codex::transport::host::HostTransport> = match &config.auth {
-        Auth::Plan | Auth::Google(_) => return Ok(None),
+        Auth::Plan | Auth::Google(_) | Auth::Host => return Ok(None),
         Auth::Tempo => Arc::new(crate::payments::Transport::new(
             payments.layer(Service::OpenAi, &base)?,
         )),

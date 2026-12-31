@@ -19,8 +19,9 @@ public enum Provider: String, Codable, Sendable, CaseIterable, Identifiable {
   case claude
   case codex
   case antigravity
+  case pi
   public var id: String { rawValue }
-  public var hasPlan: Bool { self != .antigravity }
+  public var hasPlan: Bool { self == .claude || self == .codex }
 }
 
 public enum GoogleCredentials: Sendable, Hashable {
@@ -52,9 +53,11 @@ public enum Authentication: Sendable, Hashable {
   case headers([String: String])
   case plan
   case google(GoogleCredentials)
+  case host
 
   var json: JSON {
     switch self {
+    case .host: "host"
     case .tempo: "tempo"
     case .apiKey(let key): ["api_key": .string(key)]
     case .headers(let headers): ["headers": .object(headers.mapValues(JSON.string))]
