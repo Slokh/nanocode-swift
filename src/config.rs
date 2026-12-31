@@ -205,6 +205,8 @@ pub struct Configuration {
     #[serde(default)]
     pub system_prompt: Option<String>,
     #[serde(default)]
+    pub output_schema: Option<serde_json::Value>,
+    #[serde(default)]
     pub endpoint: Option<String>,
     #[serde(default)]
     pub auth: Auth,
@@ -481,6 +483,9 @@ pub fn pi_harness(
     }
     if let Some(prompt) = &config.system_prompt {
         harness = harness.system_prompt(prompt.clone());
+    }
+    if let Some(schema) = &config.output_schema {
+        harness = harness.output_schema(schema.clone());
     }
     Ok(harness)
 }

@@ -272,6 +272,7 @@ public struct SessionConfiguration: Sendable {
   public var serviceTier: String?
   public var instructions: String?
   public var systemPrompt: String?
+  public var outputSchema: JSON?
   public var endpoint: String?
   public var authentication: Authentication
   public var maxTokens: Int?
@@ -331,6 +332,7 @@ public struct SessionConfiguration: Sendable {
     if let serviceTier { object["service_tier"] = .string(serviceTier) }
     if let instructions { object["instructions"] = .string(instructions) }
     if let systemPrompt { object["system_prompt"] = .string(systemPrompt) }
+    if let outputSchema { object["output_schema"] = outputSchema }
     if let endpoint { object["endpoint"] = .string(endpoint) }
     if let maxTokens { object["max_tokens"] = .number(Double(maxTokens)) }
     if let subagents { object["subagents"] = .bool(subagents) }
