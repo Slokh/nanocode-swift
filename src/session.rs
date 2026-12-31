@@ -65,7 +65,9 @@ impl Storage {
             .await
             .map_err(text)?;
         let sql = Shared(Arc::new(sql));
-        let store = nanocode::session_store(SqlStore::new(sql.clone())).map_err(text)?;
+        let mut records = SqlStore::new(sql.clone());
+        records.migrate().await.map_err(text)?;
+        let store = nanocode::session_store(records).map_err(text)?;
         Ok(Self { sql, store })
     }
 
