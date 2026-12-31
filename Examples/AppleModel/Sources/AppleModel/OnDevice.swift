@@ -24,7 +24,8 @@ final class OnDeviceModel: @unchecked Sendable {
     guard let body = try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: Any] else {
       return ModelResponse(status: 400, body: #"{"type":"error","error":{"type":"invalid_request_error","message":"unreadable request"}}"#)
     }
-    let tools = Self.tools(body["tools"])
+    let answered = ((body["messages"] as? [[String: Any]])?.last?["content"] as? [[String: Any]] ?? []).contains { $0["type"] as? String == "tool_result" }
+    let tools = answered ? [] : Self.tools(body["tools"])
     let instructions = Self.system(body["system"]) + "\n\nReply with one move. To use a tool, set tool to its name and fill in what it takes. To reply, set tool to \"answer\" and write the reply in text."
     let prompt = Self.transcript(body["messages"])
     let started = Date()

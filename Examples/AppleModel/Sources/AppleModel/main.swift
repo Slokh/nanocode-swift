@@ -34,7 +34,7 @@ if mode == "direct" || mode == "both" {
     for _ in 0..<4 {
       let prompt = ([question] + said).joined(separator: "\n")
       let moveStarted = Date()
-      let move = try await OnDeviceModel.move(instructions: instructions, prompt: prompt, tools: [OnDeviceTool(name: "lookup_place", description: "", fields: lookupFields)])
+      let move = try await OnDeviceModel.move(instructions: instructions, prompt: prompt, tools: said.isEmpty ? [OnDeviceTool(name: "lookup_place", description: "", fields: lookupFields)] : [])
       modelSeconds += Date().timeIntervalSince(moveStarted)
       if move.tool == "lookup_place" {
         used = move.input
