@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import FoundationModels
 import Nanocode
+import NanocodeAppleModel
 
 func footprint() -> Double {
   var info = task_vm_info_data_t()
@@ -34,7 +35,7 @@ if mode == "direct" || mode == "both" {
     for _ in 0..<4 {
       let prompt = ([question] + said).joined(separator: "\n")
       let moveStarted = Date()
-      let move = try await OnDeviceModel.move(instructions: instructions, prompt: prompt, tools: said.isEmpty ? [OnDeviceTool(name: "lookup_place", description: "", fields: lookupFields)] : [])
+      let move = try await AppleOnDeviceModel.move(instructions: instructions, prompt: prompt, tools: said.isEmpty ? [AppleModelTool(name: "lookup_place", description: "", fields: lookupFields)] : [])
       modelSeconds += Date().timeIntervalSince(moveStarted)
       if move.tool == "lookup_place" {
         used = move.input
@@ -50,7 +51,7 @@ if mode == "direct" || mode == "both" {
 }
 
 if mode == "nanocode" || mode == "both" {
-  let model = OnDeviceModel()
+  let model = AppleOnDeviceModel()
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent("apple-model-\(UUID().uuidString)", isDirectory: true)
   let started = Date()
   let runtime = try NanocodeRuntime(dataDirectory: directory)
@@ -66,7 +67,7 @@ if mode == "nanocode" || mode == "both" {
   }
   runtime.register([lookup])
   for run in 1...runs {
-    let before = model.lock.withLock { (model.seconds, model.calls) }
+    let before = model.usage
     let opened = Date()
     let session = try await runtime.open(SessionConfiguration(
       provider: .pi, model: "anthropic/apple-on-device", instructions: instructions, authentication: .host,
@@ -85,12 +86,12 @@ if mode == "nanocode" || mode == "both" {
       if case .failure(let error) = event { print("failure: \(error)") }
     }
     let turnMs = ms(submitted)
-    let after = model.lock.withLock { (model.seconds, model.calls) }
-    let modelMs = Int((after.0 - before.0) * 1000)
-    print("nanocode run \(run): open \(openMs) ms, turn \(turnMs) ms, model \(modelMs) ms in \(after.1 - before.1) calls, overhead \(turnMs - modelMs) ms, status \(report?.status ?? "none"), tool input \(toolCalls.last), answer: \(report?.message ?? report?.error ?? "")")
+    let after = model.usage
+    let modelMs = Int((after.seconds - before.seconds) * 1000)
+    print("nanocode run \(run): open \(openMs) ms, turn \(turnMs) ms, model \(modelMs) ms in \(after.calls - before.calls) calls, overhead \(turnMs - modelMs) ms, status \(report?.status ?? "none"), tool input \(toolCalls.last), answer: \(report?.message ?? report?.error ?? "")")
     try await session.close()
   }
-  print("largest prompt to the model: \(model.lock.withLock { model.instructionCharacters.max() ?? 0 }) characters")
+  print("largest prompt to the model: \(model.usage.largestPromptCharacters) characters")
   print("footprint after nanocode: \(String(format: "%.1f", footprint())) MB")
 }
 exit(0)

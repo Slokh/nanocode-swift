@@ -1,26 +1,44 @@
+#if canImport(FoundationModels)
 import Foundation
+import os
 import FoundationModels
 import Nanocode
 
-struct OnDeviceTool {
-  let name: String
-  let description: String
-  let fields: [String]
+public struct AppleModelTool: Sendable {
+  public let name: String
+  public let description: String
+  public let fields: [String]
+
+  public init(name: String, description: String, fields: [String]) {
+    self.name = name
+    self.description = description
+    self.fields = fields
+  }
 }
 
-struct OnDeviceMove {
-  let tool: String?
-  let input: [String: String]
-  let text: String
+public struct AppleModelMove: Sendable {
+  public let tool: String?
+  public let input: [String: String]
+  public let text: String
 }
 
-final class OnDeviceModel: @unchecked Sendable {
-  let lock = NSLock()
-  var seconds = 0.0
-  var calls = 0
-  var instructionCharacters: [Int] = []
+public struct AppleModelUsage: Sendable {
+  public var seconds = 0.0
+  public var calls = 0
+  public var largestPromptCharacters = 0
+}
 
-  func answer(_ request: ModelRequest) async throws -> ModelResponse {
+@available(macOS 26.0, iOS 26.0, *)
+public final class AppleOnDeviceModel: Sendable {
+  let state = OSAllocatedUnfairLock(initialState: AppleModelUsage())
+
+  public init() {}
+
+  public static var isAvailable: Bool { SystemLanguageModel.default.isAvailable }
+
+  public var usage: AppleModelUsage { state.withLock { $0 } }
+
+  public func answer(_ request: ModelRequest) async throws -> ModelResponse {
     guard let body = try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: Any] else {
       return ModelResponse(status: 400, body: #"{"type":"error","error":{"type":"invalid_request_error","message":"unreadable request"}}"#)
     }
@@ -29,21 +47,22 @@ final class OnDeviceModel: @unchecked Sendable {
     let instructions = Self.system(body["system"]) + "\n\nReply with one move. To use a tool, set tool to its name and fill in what it takes. To reply, set tool to \"answer\" and write the reply in text."
     let prompt = Self.transcript(body["messages"])
     let started = Date()
-    let move: OnDeviceMove
+    let move: AppleModelMove
     do {
       move = try await Self.move(instructions: instructions, prompt: prompt, tools: tools)
     } catch {
       return ModelResponse(status: 400, body: Self.error(String(describing: error)))
     }
-    lock.withLock {
-      seconds += Date().timeIntervalSince(started)
-      calls += 1
-      instructionCharacters.append(instructions.count + prompt.count)
+    let characters = instructions.count + prompt.count
+    state.withLock {
+      $0.seconds += Date().timeIntervalSince(started)
+      $0.calls += 1
+      $0.largestPromptCharacters = max($0.largestPromptCharacters, characters)
     }
     return ModelResponse(headers: ["content-type": "text/event-stream"], body: Self.stream(move))
   }
 
-  static func move(instructions: String, prompt: String, tools: [OnDeviceTool]) async throws -> OnDeviceMove {
+  public static func move(instructions: String, prompt: String, tools: [AppleModelTool]) async throws -> AppleModelMove {
     let session = LanguageModelSession(instructions: instructions)
     var seen = Set<String>()
     let fields = tools.flatMap(\.fields).filter { seen.insert($0).inserted && $0 != "tool" && $0 != "text" }
@@ -54,17 +73,17 @@ final class OnDeviceModel: @unchecked Sendable {
     let content = try await session.respond(to: prompt, schema: schema, options: GenerationOptions(temperature: 0, maximumResponseTokens: 300)).content
     let chosen = (try? content.value(String.self, forProperty: "tool")) ?? "answer"
     let text = (try? content.value(String.self, forProperty: "text")) ?? ""
-    guard let tool = tools.first(where: { $0.name == chosen }) else { return OnDeviceMove(tool: nil, input: [:], text: text) }
+    guard let tool = tools.first(where: { $0.name == chosen }) else { return AppleModelMove(tool: nil, input: [:], text: text) }
     var input: [String: String] = [:]
     for field in tool.fields { input[field] = (try? content.value(String.self, forProperty: field)) ?? "" }
-    return OnDeviceMove(tool: tool.name, input: input, text: text)
+    return AppleModelMove(tool: tool.name, input: input, text: text)
   }
 
-  static func tools(_ value: Any?) -> [OnDeviceTool] {
+  static func tools(_ value: Any?) -> [AppleModelTool] {
     (value as? [[String: Any]] ?? []).compactMap { tool in
       guard let name = tool["name"] as? String else { return nil }
       let properties = (tool["input_schema"] as? [String: Any])?["properties"] as? [String: Any] ?? [:]
-      return OnDeviceTool(name: name, description: tool["description"] as? String ?? "", fields: properties.keys.sorted())
+      return AppleModelTool(name: name, description: tool["description"] as? String ?? "", fields: properties.keys.sorted())
     }
   }
 
@@ -107,7 +126,7 @@ final class OnDeviceModel: @unchecked Sendable {
     return String(data: try! JSONSerialization.data(withJSONObject: object), encoding: .utf8)!
   }
 
-  static func stream(_ move: OnDeviceMove) -> String {
+  static func stream(_ move: AppleModelMove) -> String {
     var events: [[String: Any]] = [
       ["type": "message_start", "message": ["id": "msg_on_device", "type": "message", "role": "assistant", "model": "on-device", "content": [], "usage": ["input_tokens": 0, "output_tokens": 0]]],
     ]
@@ -134,3 +153,4 @@ final class OnDeviceModel: @unchecked Sendable {
     }.joined()
   }
 }
+#endif

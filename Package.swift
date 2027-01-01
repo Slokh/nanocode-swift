@@ -45,6 +45,7 @@ let linked: [Target] = [
   .target(name: "NanocodeKit", dependencies: ["NanocodeCore", "Nanocode"]),
   .target(name: "NanocodeDevice", dependencies: ["Nanocode"]),
   .target(name: "NanocodeDeviceCompose", dependencies: ["Nanocode", "NanocodeDevice"]),
+  .target(name: "NanocodeAppleModel", dependencies: ["Nanocode"]),
 ]
 
 let package = Package(
@@ -59,6 +60,7 @@ let package = Package(
     .library(name: "NanocodeKit", targets: ["NanocodeKit"]),
     .library(name: "NanocodeDevice", targets: ["NanocodeDevice"]),
     .library(name: "NanocodeDeviceCompose", targets: ["NanocodeDeviceCompose"]),
+    .library(name: "NanocodeAppleModel", targets: ["NanocodeAppleModel"]),
   ] : []),
   targets: plain + (withFFI ? linked : [])
 )
