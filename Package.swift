@@ -46,6 +46,18 @@ let linked: [Target] = [
   .target(name: "NanocodeDevice", dependencies: ["Nanocode"]),
   .target(name: "NanocodeDeviceCompose", dependencies: ["Nanocode", "NanocodeDevice"]),
   .target(name: "NanocodeAppleModel", dependencies: ["Nanocode"]),
+  .target(
+    name: "NanocodeAppHost",
+    dependencies: ["NanocodeFFI"],
+    swiftSettings: [.swiftLanguageMode(.v5)],
+    linkerSettings: [
+      .linkedFramework("Security"),
+      .linkedFramework("SystemConfiguration"),
+      .linkedFramework("CoreFoundation"),
+      .linkedLibrary("resolv"),
+      .linkedLibrary("c++"),
+    ]
+  ),
 ]
 
 let package = Package(
@@ -61,6 +73,7 @@ let package = Package(
     .library(name: "NanocodeDevice", targets: ["NanocodeDevice"]),
     .library(name: "NanocodeDeviceCompose", targets: ["NanocodeDeviceCompose"]),
     .library(name: "NanocodeAppleModel", targets: ["NanocodeAppleModel"]),
+    .library(name: "NanocodeAppHost", targets: ["NanocodeAppHost"]),
   ] : []),
   targets: plain + (withFFI ? linked : [])
 )

@@ -49,6 +49,7 @@ sha1 = "0.11.0"
 sha2 = "0.10"
 tempo-alloy = { version = "1.11.0", default-features = false }
 tokio = { version = "1.48.0", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+uniffi = { version = "0.33", features = ["tokio"] }
 url = "2"
 uuid = { version = "1", features = ["v7"] }
 

@@ -233,12 +233,17 @@ const fn choose_psh() -> Result<(), String> {
     Ok(())
 }
 
-fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
+pub(crate) fn prepare() -> Result<(), String> {
     choose_psh()?;
     nanocode::codex::transport::install_default_rustls_crypto_provider();
     if nanocode::platform::host().is_none() {
         let _ = nanocode::platform::install(&PLATFORM);
     }
+    Ok(())
+}
+
+fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
+    prepare()?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .thread_name("nanocode")

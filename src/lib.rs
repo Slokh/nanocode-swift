@@ -1,5 +1,6 @@
 #![allow(clippy::missing_safety_doc)]
 
+pub mod app;
 mod approvals;
 mod bridge;
 mod capabilities;
@@ -25,3 +26,5 @@ mod tools;
 mod wallet;
 
 pub use bridge::{Callback, Handle, nanocode_send, nanocode_start, nanocode_stop};
+
+uniffi::setup_scaffolding!();

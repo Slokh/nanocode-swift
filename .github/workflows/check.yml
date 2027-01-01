@@ -62,6 +62,18 @@ jobs:
           NANOCODE_WITHOUT_FFI=1 swift build --scratch-path .build-without-ffi
           swift build --package-path Examples/Console
           swift build --package-path Examples/AppleModel
+          swift build --package-path Examples/AppHost
+      - name: App host bindings are current
+        working-directory: nanocode-swift
+        run: |
+          scripts/generate-bindings.sh
+          git diff --exit-code -- Sources/NanocodeAppHost include
+      - name: App host session over UniFFI
+        working-directory: nanocode-swift
+        run: |
+          app="$(swift build --package-path Examples/AppHost --show-bin-path)/AppHost"
+          "$app" scripted
+          "$app" || echo "::warning::the on-device model run did not finish its turn"
       - name: Console shell run
         working-directory: nanocode-swift
         run: |
@@ -76,3 +88,43 @@ jobs:
         run: |
           scripts/build-ffi.sh
           ls -l build/macos/libnanocode_swift.a
+  ios-size:
+    runs-on: macos-26
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [head, base]
+        build: [full, light]
+    env:
+      CARGO_BUILD_RUSTC_WRAPPER: ""
+      RUSTC_WRAPPER: ""
+      SHIPPY_REMOTE_BUILD: "0"
+      CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP: none
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: nanocode-swift
+          fetch-depth: 0
+      - name: Base revision
+        if: matrix.revision == 'base'
+        working-directory: nanocode-swift
+        run: git checkout "$(cat .github/size-base)"
+      - name: SDK revision
+        id: sdk
+        run: |
+          echo "repository=$(jq -r .repository nanocode-swift/sdk-revision.json | sed 's|https://github.com/||')" >> "$GITHUB_OUTPUT"
+          echo "ref=$(jq -r .revision nanocode-swift/sdk-revision.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          path: nanocodex
+          ref: ${{ steps.sdk.outputs.ref }}
+          repository: ${{ steps.sdk.outputs.repository }}
+      - name: iOS static library
+        working-directory: nanocode-swift
+        run: |
+          flags=(--locked --lib --profile dist --target aarch64-apple-ios)
+          [[ "${{ matrix.build }}" == light ]] && flags+=(--no-default-features)
+          cargo build "${flags[@]}"
+          bytes=$(stat -f %z target/aarch64-apple-ios/dist/libnanocode_swift.a)
+          echo "ios ${{ matrix.build }} ${{ matrix.revision }} $(git rev-parse --short HEAD): $bytes bytes" | tee -a "$GITHUB_STEP_SUMMARY"
