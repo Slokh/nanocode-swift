@@ -1,0 +1,78 @@
+name: check
+on:
+  push:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      sdk:
+        description: "pinned (sdk-revision.json) or master (nanocodexyz/nanocode master)"
+        default: pinned
+concurrency:
+  cancel-in-progress: true
+  group: check-${{ github.ref }}-${{ github.event_name }}
+jobs:
+  apple:
+    runs-on: macos-26
+    timeout-minutes: 240
+    env:
+      CARGO_BUILD_RUSTC_WRAPPER: ""
+      RUSTC_WRAPPER: ""
+      SHIPPY_REMOTE_BUILD: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: nanocode-swift
+      - name: SDK revision
+        id: sdk
+        run: |
+          if [[ "${{ github.event_name }}" == schedule || "${{ inputs.sdk }}" == master ]]; then
+            echo "repository=nanocodexyz/nanocode" >> "$GITHUB_OUTPUT"
+            echo "ref=master" >> "$GITHUB_OUTPUT"
+          else
+            echo "repository=$(jq -r .repository nanocode-swift/sdk-revision.json | sed 's|https://github.com/||')" >> "$GITHUB_OUTPUT"
+            echo "ref=$(jq -r .revision nanocode-swift/sdk-revision.json)" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          path: nanocodex
+          ref: ${{ steps.sdk.outputs.ref }}
+          repository: ${{ steps.sdk.outputs.repository }}
+      - name: Toolchains
+        working-directory: nanocode-swift
+        run: |
+          sw_vers
+          xcodebuild -version
+          rustup show
+      - name: Rust bridge, full and light
+        working-directory: nanocode-swift
+        run: |
+          cargo check --lib --target aarch64-apple-darwin
+          cargo check --lib --target aarch64-apple-ios-sim
+          cargo check --lib --no-default-features --target aarch64-apple-ios
+      - name: XCFramework (macOS and iOS simulator)
+        working-directory: nanocode-swift
+        env:
+          PLATFORMS: macos ios-sim
+        run: scripts/build-ffi.sh
+      - name: Swift package
+        working-directory: nanocode-swift
+        run: |
+          swift build
+          NANOCODE_WITHOUT_FFI=1 swift build --scratch-path .build-without-ffi
+          swift build --package-path Examples/Console
+          swift build --package-path Examples/AppleModel
+      - name: Console shell run
+        working-directory: nanocode-swift
+        run: |
+          console="$(swift build --package-path Examples/Console --show-bin-path)/Console"
+          "$console" bash 'printf "b\na\n" | sort | tr "\n" " "; printf abc | sha256sum'
+      - name: Light XCFramework size
+        working-directory: nanocode-swift
+        env:
+          LIGHT: "1"
+          PLATFORMS: macos
+          PROFILE: release
+        run: |
+          scripts/build-ffi.sh
+          ls -l build/macos/libnanocode_swift.a
