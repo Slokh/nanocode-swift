@@ -221,7 +221,8 @@ pub async fn chatgpt_auth(host: &Arc<Host>) -> Result<OpenAiAuth, String> {
     chatgpt(host).await?.authorization().await.map_err(text)
 }
 
-const NO_PI_PLAN: &str = "the pi provider takes an Anthropic API key or an app-supplied model, not a plan sign-in";
+const NO_PI_PLAN: &str =
+    "the pi provider takes an Anthropic API key or an app-supplied model, not a plan sign-in";
 
 pub async fn sign_in(
     host: &Arc<Host>,

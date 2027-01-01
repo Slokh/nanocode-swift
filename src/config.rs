@@ -7,6 +7,7 @@ use nanocode::{
     antigravity::{AntigravityHarness, AuthMethod, Client, DEFAULT_MODEL, Endpoint, GoogleConfig},
     claude::ClaudeEnvironment,
     codex::{OpenAiAuth, transport::ResponsesTransport},
+    host_session::{Environment, Policy},
     pi::{AnthropicEndpoint, PiHarness},
 };
 use serde::Deserialize;
@@ -108,21 +109,6 @@ impl WorkspaceTools {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Environment {
-    #[serde(default)]
-    pub cwd: Option<String>,
-    #[serde(default)]
-    pub shell: Option<String>,
-    #[serde(default)]
-    pub timezone: Option<String>,
-    #[serde(default)]
-    pub date: Option<String>,
-    #[serde(default)]
-    pub project_instructions: Option<String>,
-}
-
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum HandMode {
@@ -203,11 +189,7 @@ pub struct Configuration {
     #[serde(default)]
     pub instructions: Option<String>,
     #[serde(default)]
-    pub system_prompt: Option<String>,
-    #[serde(default)]
-    pub output_schema: Option<serde_json::Value>,
-    #[serde(default)]
-    pub max_model_calls: Option<u32>,
+    pub policy: Policy,
     #[serde(default)]
     pub endpoint: Option<String>,
     #[serde(default)]
@@ -279,46 +261,24 @@ impl Configuration {
         self.thinking.as_deref().map(str::parse).transpose()
     }
 
+    fn host_environment(&self) -> Option<Environment> {
+        let environment = self.environment.clone()?;
+        if environment.cwd().is_some() {
+            return Some(environment);
+        }
+        environment
+            .with_workspace(self.workspace_text().as_deref())
+            .ok()
+    }
+
     pub fn claude_environment(&self) -> Option<ClaudeEnvironment> {
-        let environment = self.environment.as_ref()?;
-        let mut claude = ClaudeEnvironment::new();
-        if let Some(cwd) = environment
-            .cwd
-            .as_deref()
-            .or(self.workspace_text().as_deref())
-        {
-            claude = claude.working_directory(cwd);
-        }
-        if let Some(shell) = &environment.shell {
-            claude = claude.shell(shell.as_str());
-        }
-        if let Some(text) = &environment.project_instructions {
-            claude = claude.project_instructions(text.as_str());
-        }
-        Some(claude)
+        self.host_environment()
+            .map(|environment| ClaudeEnvironment::from_host(&environment))
     }
 
     pub fn codex_environment(&self) -> Option<ExecutionEnvironment> {
-        let environment = self.environment.as_ref()?;
-        let timezone: Arc<str> = environment.timezone.as_deref().unwrap_or("Etc/UTC").into();
-        let mut codex = match &environment.date {
-            Some(date) => ExecutionEnvironment::new(date.as_str(), timezone),
-            None => ExecutionEnvironment::dated(timezone, crate::files::today),
-        };
-        if let Some(cwd) = environment
-            .cwd
-            .as_deref()
-            .or(self.workspace_text().as_deref())
-        {
-            codex = codex.working_directory(cwd);
-        }
-        if let Some(shell) = &environment.shell {
-            codex = codex.shell(shell.as_str());
-        }
-        if let Some(text) = &environment.project_instructions {
-            codex = codex.project_instructions(text.as_str());
-        }
-        Some(codex)
+        self.host_environment()
+            .map(|environment| ExecutionEnvironment::from_host(&environment, crate::files::today))
     }
 
     fn workspace_text(&self) -> Option<String> {
@@ -470,11 +430,20 @@ pub fn pi_harness(
             },
             nanocode::pi::native_sender().map_err(|error| error.to_string())?,
         ),
-        _ => return Err("the pi provider takes an Anthropic API key or an app-supplied model".to_owned()),
+        _ => {
+            return Err(
+                "the pi provider takes an Anthropic API key or an app-supplied model".to_owned(),
+            );
+        }
+    };
+    let sender = match config.policy.allowed_hosts() {
+        Some(hosts) => hosts.guard(sender),
+        None => sender,
     };
     let mut harness = PiHarness::new()
         .anthropic(endpoint)
         .sender(sender)
+        .policy(&config.policy)
         .headless(true)
         .tools(tools);
     if let Some(instructions) = &config.instructions {
@@ -482,15 +451,6 @@ pub fn pi_harness(
     }
     if let Some(max_tokens) = config.max_tokens {
         harness = harness.max_output_tokens(max_tokens);
-    }
-    if let Some(prompt) = &config.system_prompt {
-        harness = harness.system_prompt(prompt.clone());
-    }
-    if let Some(schema) = &config.output_schema {
-        harness = harness.output_schema(schema.clone());
-    }
-    if let Some(calls) = config.max_model_calls {
-        harness = harness.max_model_calls(calls);
     }
     Ok(harness)
 }

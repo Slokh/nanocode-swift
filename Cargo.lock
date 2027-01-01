@@ -2083,32 +2083,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "djs-core"
-version = "0.0.0"
-dependencies = [
- "djs-libm",
-]
-
-[[package]]
-name = "djs-embed"
-version = "0.1.1"
-dependencies = [
- "djs-core",
- "djs-prelude",
-]
-
-[[package]]
-name = "djs-libm"
-version = "0.0.0"
-
-[[package]]
-name = "djs-prelude"
-version = "0.0.0"
-dependencies = [
- "djs-core",
-]
-
-[[package]]
 name = "dlmalloc"
 version = "0.2.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2636,11 +2610,11 @@ dependencies = [
 
 [[package]]
 name = "hashlink"
-version = "0.11.1"
+version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "824e001ac4f3012dd16a264bec811403a67ca9deb6c102fc5049b32c4574b35f"
+checksum = "8fe4badf6aa94b0c8888a01da97c6c5b5757556ca683880f3bc77ff3ca3d2aae"
 dependencies = [
- "hashbrown 0.16.1",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -3289,9 +3263,9 @@ dependencies = [
 
 [[package]]
 name = "libsqlite3-sys"
-version = "0.36.0"
+version = "0.39.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95b4103cffefa72eb8428cb6b47d6627161e51c2739fc5e3b734584157bc642a"
+checksum = "14a5f01b87b92705d07b433c06f96cbc764637d81a0bffb5734ce17cf0f9a2b3"
 dependencies = [
  "cc",
  "pkg-config",
@@ -3374,9 +3348,9 @@ dependencies = [
 
 [[package]]
 name = "mpp"
-version = "0.17.1"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc042efabc89b944aa89d8927de87426f2ca0138a7e345e91e26cf613649847d"
+checksum = "7791aaaba5763e49e0df7143f2af5fddf8f2f2b784b3207aa44791ea07600e82"
 dependencies = [
  "alloy",
  "async-trait",
@@ -3384,6 +3358,7 @@ dependencies = [
  "fs2",
  "hex",
  "hmac 0.13.0",
+ "libc",
  "p256 0.13.2",
  "reqwest",
  "rusqlite",
@@ -3401,7 +3376,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent",
  "nanocode-agent-config",
@@ -3416,12 +3391,13 @@ dependencies = [
  "nanocode-durability",
  "nanocode-gatelog",
  "nanocode-gates",
- "nanocode-log-query-runtime",
+ "nanocode-host-session",
  "nanocode-mcp-events",
  "nanocode-platform",
  "nanocode-process",
  "nanocode-process-contracts",
  "nanocode-scope",
+ "nanocode-store-sqlite",
  "nanocode-subagents",
  "nanocode-tool-host",
  "nanocode-tool-runtime",
@@ -3431,7 +3407,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-agent"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-config",
  "nanocode-agent-core",
@@ -3442,33 +3418,36 @@ dependencies = [
  "nanocode-gates",
  "nanocode-platform",
  "nanocode-process-contracts",
- "nanocode-scope",
  "nanocode-subagents",
  "nanocode-sync",
  "nanocode-tool-contracts",
  "nanocode-tool-host",
  "nanocode-trace",
- "nanocode-turnlog",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "nanocode-agent-config"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-core",
  "nanocode-durability",
+ "nanocode-durability-core",
+ "nanocode-gatelog",
  "nanocode-gates",
+ "nanocode-platform",
  "nanocode-process-contracts",
  "nanocode-sync",
  "nanocode-tool-contracts",
  "nanocode-tool-host",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "nanocode-agent-core"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-types",
  "nanocode-hedge",
@@ -3483,7 +3462,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-agent-host"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent",
  "nanocode-agent-core",
@@ -3495,20 +3474,18 @@ dependencies = [
  "nanocode-platform",
  "nanocode-process",
  "nanocode-process-contracts",
- "nanocode-store-sqlite",
  "nanocode-sync",
  "nanocode-tool-contracts",
  "nanocode-tool-host",
  "nanocode-tool-runtime",
  "nanocode-trace",
- "nanocode-turnlog",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "nanocode-agent-types"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-tool-contracts",
  "nanocode-types-core",
@@ -3518,7 +3495,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-audio"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-sync",
@@ -3528,7 +3505,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-antigravity"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-config",
  "nanocode-agent-core",
@@ -3542,9 +3519,11 @@ dependencies = [
  "nanocode-platform",
  "nanocode-process-contracts",
  "nanocode-sync",
+ "nanocode-sys",
  "nanocode-tool-contracts",
  "nanocode-tool-host",
  "nanocode-tools",
+ "nanocode-trace",
  "nanocode-types",
  "serde",
  "serde_json",
@@ -3552,7 +3531,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-antigravity-client"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-bytes",
  "nanocode-digest",
@@ -3571,7 +3550,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-antigravity-tools"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-platform",
  "nanocode-process-contracts",
@@ -3581,7 +3560,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-claude"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "memchr",
  "nanocode-agent-config",
@@ -3595,6 +3574,7 @@ dependencies = [
  "nanocode-gatelog",
  "nanocode-gates",
  "nanocode-home",
+ "nanocode-host-session",
  "nanocode-http",
  "nanocode-image",
  "nanocode-io",
@@ -3616,7 +3596,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-claude-client"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "memchr",
  "nanocode-agent-types",
@@ -3642,7 +3622,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-claude-tools"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-home",
  "nanocode-image",
@@ -3657,7 +3637,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-codex"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-config",
  "nanocode-agent-core",
@@ -3670,6 +3650,7 @@ dependencies = [
  "nanocode-gatelog",
  "nanocode-gates",
  "nanocode-home",
+ "nanocode-host-session",
  "nanocode-http",
  "nanocode-image",
  "nanocode-io",
@@ -3689,7 +3670,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-codex-client"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "memchr",
  "nanocode-agent-types",
@@ -3719,7 +3700,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-pi"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-config",
  "nanocode-agent-core",
@@ -3727,7 +3708,9 @@ dependencies = [
  "nanocode-durability",
  "nanocode-gatelog",
  "nanocode-gates",
+ "nanocode-host-session",
  "nanocode-http",
+ "nanocode-model-wire",
  "nanocode-platform",
  "nanocode-process-contracts",
  "nanocode-sync",
@@ -3741,7 +3724,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-backend-pi-tools"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-platform",
  "nanocode-process-contracts",
@@ -3750,7 +3733,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-board"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-board-fold",
  "nanocode-cost-fold",
@@ -3766,7 +3749,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-board-fold"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-durability-core",
  "nanocode-machine",
@@ -3777,16 +3760,26 @@ dependencies = [
 
 [[package]]
 name = "nanocode-bytes"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
+name = "nanocode-cell-journal"
+version = "1.0.0"
+dependencies = [
+ "nanocode-sync",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nanocode-code-mode"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-audio",
+ "nanocode-cell-journal",
  "nanocode-code-mode-engine",
  "nanocode-digest",
  "nanocode-image",
@@ -3804,11 +3797,12 @@ dependencies = [
 
 [[package]]
 name = "nanocode-code-mode-engine"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
- "djs-embed",
+ "nanocode-cell-journal",
  "nanocode-compression",
  "nanocode-digest",
+ "nanocode-djs-embed",
  "nanocode-executor",
  "nanocode-platform",
  "nanocode-sync",
@@ -3821,14 +3815,14 @@ dependencies = [
 
 [[package]]
 name = "nanocode-compression"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
 name = "nanocode-cost-fold"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-types",
  "serde",
@@ -3837,7 +3831,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-credential-pool"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-platform",
@@ -3846,21 +3840,21 @@ dependencies = [
 
 [[package]]
 name = "nanocode-digest"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
 name = "nanocode-dispatch"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-board-fold",
 ]
 
 [[package]]
 name = "nanocode-dispatcher"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-board",
  "nanocode-dispatch",
@@ -3868,8 +3862,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanocode-djs-core"
+version = "1.0.0"
+dependencies = [
+ "nanocode-djs-libm",
+]
+
+[[package]]
+name = "nanocode-djs-embed"
+version = "1.0.0"
+dependencies = [
+ "nanocode-djs-core",
+ "nanocode-djs-prelude",
+]
+
+[[package]]
+name = "nanocode-djs-libm"
+version = "1.0.0"
+
+[[package]]
+name = "nanocode-djs-prelude"
+version = "1.0.0"
+dependencies = [
+ "nanocode-djs-core",
+]
+
+[[package]]
 name = "nanocode-durability"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-core",
  "nanocode-durability-core",
@@ -3883,7 +3903,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-durability-core"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-platform",
@@ -3895,7 +3915,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-executor"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-io",
  "nanocode-sys",
@@ -3903,11 +3923,11 @@ dependencies = [
 
 [[package]]
 name = "nanocode-flags"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "nanocode-gatelog"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-durability-core",
@@ -3920,7 +3940,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-gates"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-code-mode",
  "nanocode-durability-core",
@@ -3930,7 +3950,6 @@ dependencies = [
  "nanocode-tool-contracts",
  "nanocode-tool-host",
  "nanocode-trace",
- "nanocode-turnlog",
  "nanocode-workspace-fs",
  "serde",
  "serde_json",
@@ -3938,11 +3957,11 @@ dependencies = [
 
 [[package]]
 name = "nanocode-gif"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "nanocode-google-auth"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "graviola",
  "nanocode-digest",
@@ -3956,7 +3975,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-hedge"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-platform",
  "nanocode-sync",
@@ -3965,7 +3984,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-home"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-platform",
@@ -3975,8 +3994,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanocode-host-session"
+version = "1.0.0"
+dependencies = [
+ "nanocode-http",
+ "nanocode-url",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nanocode-http"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-bytes",
  "nanocode-compression",
@@ -3994,7 +4023,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-image"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "memchr",
  "nanocode-compression",
@@ -4012,70 +4041,39 @@ dependencies = [
 
 [[package]]
 name = "nanocode-io"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
 name = "nanocode-jpeg"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
 name = "nanocode-libc"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
-name = "nanocode-log-query"
-version = "0.7.0"
-dependencies = [
- "nanocode-durability-core",
- "nanocode-partitions",
- "nanocode-platform",
- "nanocode-sync",
- "nanocode-turnlog",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "nanocode-log-query-runtime"
-version = "0.7.0"
-dependencies = [
- "nanocode-durability-core",
- "nanocode-gatelog",
- "nanocode-gates",
- "nanocode-log-query",
- "nanocode-partitions",
- "nanocode-platform",
- "nanocode-sync",
- "nanocode-tool-host",
- "nanocode-tools",
- "nanocode-turnlog",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "nanocode-machine"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-trace",
 ]
 
 [[package]]
 name = "nanocode-macro-support"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "nanocode-mcp"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "memchr",
  "nanocode-digest",
@@ -4089,7 +4087,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-mcp-events"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-durability-core",
  "nanocode-http",
@@ -4104,7 +4102,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-mcp-http"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-executor",
  "nanocode-http",
@@ -4121,7 +4119,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-mcp-tools"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-executor",
@@ -4138,7 +4136,21 @@ dependencies = [
  "nanocode-tool-provider",
  "nanocode-tools",
  "nanocode-trace",
- "nanocode-turnlog",
+ "nanocode-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "nanocode-model-wire"
+version = "1.0.0"
+dependencies = [
+ "nanocode-agent-core",
+ "nanocode-http",
+ "nanocode-image",
+ "nanocode-platform",
+ "nanocode-sync",
+ "nanocode-sys",
  "nanocode-types",
  "serde",
  "serde_json",
@@ -4146,15 +4158,15 @@ dependencies = [
 
 [[package]]
 name = "nanocode-numeric"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "nanocode-partitions"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "nanocode-platform"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-executor",
@@ -4165,14 +4177,14 @@ dependencies = [
 
 [[package]]
 name = "nanocode-png"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-compression",
 ]
 
 [[package]]
 name = "nanocode-process"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-executor",
  "nanocode-home",
@@ -4187,7 +4199,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-process-contracts"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-home",
  "serde",
@@ -4196,31 +4208,98 @@ dependencies = [
 
 [[package]]
 name = "nanocode-psh"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-home",
 ]
 
 [[package]]
+name = "nanocode-psh-classify"
+version = "1.0.0"
+dependencies = [
+ "nanocode-psh-syntax",
+]
+
+[[package]]
 name = "nanocode-psh-embedded"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-process",
- "psh",
+ "nanocode-psh-shell",
+]
+
+[[package]]
+name = "nanocode-psh-engine"
+version = "1.0.0"
+dependencies = [
+ "nanocode-psh-regex",
+ "nanocode-psh-syntax",
+]
+
+[[package]]
+name = "nanocode-psh-os"
+version = "1.0.0"
+dependencies = [
+ "nanocode-psh-engine",
+ "nanocode-sys",
+ "nanocode-windows-sys",
+]
+
+[[package]]
+name = "nanocode-psh-pattern"
+version = "1.0.0"
+dependencies = [
+ "memchr",
+ "nanocode-sys",
+]
+
+[[package]]
+name = "nanocode-psh-regex"
+version = "1.0.0"
+
+[[package]]
+name = "nanocode-psh-shell"
+version = "1.0.0"
+dependencies = [
+ "nanocode-psh-classify",
+ "nanocode-psh-engine",
+ "nanocode-psh-os",
+ "nanocode-psh-syntax",
+ "nanocode-psh-utils",
+ "nanocode-sys",
+]
+
+[[package]]
+name = "nanocode-psh-syntax"
+version = "1.0.0"
+
+[[package]]
+name = "nanocode-psh-utils"
+version = "1.0.0"
+dependencies = [
+ "memchr",
+ "nanocode-compression",
+ "nanocode-digest",
+ "nanocode-djs-libm",
+ "nanocode-psh-classify",
+ "nanocode-psh-engine",
+ "nanocode-psh-pattern",
+ "nanocode-psh-regex",
+ "nanocode-sys",
 ]
 
 [[package]]
 name = "nanocode-python"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-bytes",
  "nanocode-compression",
  "nanocode-platform",
+ "nanocode-psh-engine",
  "nanocode-python-capi",
  "nanocode-python-data",
  "nanocode-shell",
  "nanocode-sync",
- "psh-engine",
  "rustpython-ruff_python_ast",
  "rustpython-ruff_python_parser",
  "rustpython-stdlib",
@@ -4229,9 +4308,9 @@ dependencies = [
 
 [[package]]
 name = "nanocode-python-capi"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
- "djs-libm",
+ "nanocode-djs-libm",
  "nanocode-numeric",
  "nanocode-platform",
  "rustpython-vm",
@@ -4239,7 +4318,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-python-data"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-compression",
  "rustpython-compiler",
@@ -4249,7 +4328,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-schema"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "memchr",
  "nanocode-compression",
@@ -4262,7 +4341,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-scope"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-durability-core",
@@ -4275,28 +4354,29 @@ dependencies = [
 
 [[package]]
 name = "nanocode-shell"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-bytes",
- "psh-classify",
- "psh-engine",
- "psh-syntax",
- "psh-utils",
+ "nanocode-psh-classify",
+ "nanocode-psh-engine",
+ "nanocode-psh-syntax",
+ "nanocode-psh-utils",
 ]
 
 [[package]]
 name = "nanocode-store-sqlite"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-durability-core",
  "nanocode-gatelog",
  "nanocode-sync",
  "rusqlite",
+ "serde_json",
 ]
 
 [[package]]
 name = "nanocode-subagents"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-agent-core",
  "nanocode-board",
@@ -4334,10 +4414,10 @@ dependencies = [
  "nanocode-process-contracts",
  "nanocode-psh",
  "nanocode-psh-embedded",
+ "nanocode-psh-shell",
  "nanocode-python",
  "nanocode-sync",
  "nanocode-tool-runtime",
- "psh",
  "rand 0.9.5",
  "reqwest",
  "rquickjs",
@@ -4355,7 +4435,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-sync"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-executor",
  "nanocode-io",
@@ -4366,18 +4446,18 @@ dependencies = [
 
 [[package]]
 name = "nanocode-sys"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
- "djs-libm",
+ "nanocode-djs-libm",
 ]
 
 [[package]]
 name = "nanocode-tempo"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "nanocode-tls"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "graviola",
  "nanocode-io",
@@ -4390,7 +4470,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-tool-contracts"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-types-core",
  "serde",
@@ -4399,7 +4479,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-tool-host"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-code-mode",
  "nanocode-digest",
@@ -4413,7 +4493,6 @@ dependencies = [
  "nanocode-tool-provider",
  "nanocode-tools",
  "nanocode-trace",
- "nanocode-turnlog",
  "nanocode-types",
  "nanocode-types-core",
  "serde",
@@ -4422,7 +4501,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-tool-provider"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-home",
  "nanocode-tool-contracts",
@@ -4431,7 +4510,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-tool-runtime"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-code-mode",
  "nanocode-digest",
@@ -4458,7 +4537,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-tools"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-tool-contracts",
  "nanocode-tools-macros",
@@ -4468,21 +4547,21 @@ dependencies = [
 
 [[package]]
 name = "nanocode-tools-macros"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-macro-support",
 ]
 
 [[package]]
 name = "nanocode-trace"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
 name = "nanocode-turnlog"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-compression",
  "nanocode-digest",
@@ -4491,7 +4570,6 @@ dependencies = [
  "nanocode-platform",
  "nanocode-sync",
  "nanocode-sys",
- "nanocode-trace",
  "nanocode-types-core",
  "serde",
  "serde_json",
@@ -4499,7 +4577,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-types"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-platform",
  "nanocode-sync",
@@ -4511,7 +4589,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-types-core"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
  "serde",
@@ -4520,18 +4598,18 @@ dependencies = [
 
 [[package]]
 name = "nanocode-url"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "nanocode-webp"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
 name = "nanocode-websocket"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-digest",
  "nanocode-executor",
@@ -4545,14 +4623,14 @@ dependencies = [
 
 [[package]]
 name = "nanocode-windows-sys"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-sys",
 ]
 
 [[package]]
 name = "nanocode-workspace-fs"
-version = "0.7.0"
+version = "1.0.0"
 dependencies = [
  "nanocode-bytes",
  "nanocode-digest",
@@ -4565,7 +4643,7 @@ dependencies = [
 
 [[package]]
 name = "nanocode-zstd"
-version = "0.7.0"
+version = "1.0.0"
 
 [[package]]
 name = "nom"
@@ -5097,73 +5175,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "psh"
-version = "0.0.0"
-dependencies = [
- "nanocode-sys",
- "psh-classify",
- "psh-engine",
- "psh-os",
- "psh-syntax",
- "psh-utils",
-]
-
-[[package]]
-name = "psh-classify"
-version = "0.0.0"
-dependencies = [
- "psh-syntax",
-]
-
-[[package]]
-name = "psh-engine"
-version = "0.0.0"
-dependencies = [
- "psh-regex",
- "psh-syntax",
-]
-
-[[package]]
-name = "psh-os"
-version = "0.0.0"
-dependencies = [
- "nanocode-sys",
- "nanocode-windows-sys",
- "psh-engine",
-]
-
-[[package]]
-name = "psh-pattern"
-version = "0.0.0"
-dependencies = [
- "memchr",
- "nanocode-sys",
-]
-
-[[package]]
-name = "psh-regex"
-version = "0.0.0"
-
-[[package]]
-name = "psh-syntax"
-version = "0.0.0"
-
-[[package]]
-name = "psh-utils"
-version = "0.0.0"
-dependencies = [
- "djs-libm",
- "memchr",
- "nanocode-compression",
- "nanocode-digest",
- "nanocode-sys",
- "psh-classify",
- "psh-engine",
- "psh-pattern",
- "psh-regex",
-]
-
-[[package]]
 name = "psm"
 version = "0.1.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5177,7 +5188,7 @@ dependencies = [
 name = "pymath"
 version = "0.2.0"
 dependencies = [
- "djs-libm",
+ "nanocode-djs-libm",
  "nanocode-libc",
  "nanocode-numeric",
 ]
@@ -5771,9 +5782,9 @@ checksum = "48fd7bd8a6377e15ad9d42a8ec25371b94ddc67abe7c8b9127bec79bebaaae18"
 
 [[package]]
 name = "rusqlite"
-version = "0.38.0"
+version = "0.41.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1c93dd1c9683b438c392c492109cb702b8090b2bfc8fed6f6e4eb4523f17af3"
+checksum = "da9bba6f3506135e120a6586df05be18b48d18896600646a4bec8f993d91a594"
 dependencies = [
  "bitflags",
  "fallible-iterator",
@@ -7746,9 +7757,45 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[patch.unused]]
+name = "graviola"
+version = "0.4.1"
+
+[[patch.unused]]
 name = "indexmap"
 version = "2.14.0"
 
 [[patch.unused]]
 name = "memchr"
 version = "2.8.3"
+
+[[patch.unused]]
+name = "rustls"
+version = "0.23.46"
+
+[[patch.unused]]
+name = "rustls-pki-types"
+version = "1.15.0"
+
+[[patch.unused]]
+name = "rustls-platform-verifier"
+version = "0.7.0"
+
+[[patch.unused]]
+name = "rustls-webpki"
+version = "0.103.16"
+
+[[patch.unused]]
+name = "serde"
+version = "1.0.228"
+
+[[patch.unused]]
+name = "serde_core"
+version = "1.0.228"
+
+[[patch.unused]]
+name = "serde_derive"
+version = "1.0.228"
+
+[[patch.unused]]
+name = "serde_json"
+version = "1.0.157"

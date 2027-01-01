@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 profile=${PROFILE:-fast}
 platforms=${PLATFORMS:-macos ios ios-sim}
 flags=(--locked --lib)
+[[ "${LIGHT:-}" == 1 ]] && flags+=(--no-default-features)
 directory=release
 case "$profile" in
   debug) directory=debug ;;
@@ -46,4 +47,4 @@ xcodebuild -create-xcframework "${arguments[@]}" -output build/.xcframework >/de
 mkdir -p build/NanocodeFFI.xcframework
 rsync -rc --delete build/.xcframework/ build/NanocodeFFI.xcframework/
 rm -rf build/.xcframework
-echo "build/NanocodeFFI.xcframework ($profile: ${targets[*]})"
+echo "build/NanocodeFFI.xcframework ($profile${LIGHT:+, light}: ${targets[*]})"

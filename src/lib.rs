@@ -15,6 +15,10 @@ mod plans;
 mod runner;
 mod sandbox;
 mod session;
+#[cfg(feature = "simulated-shell")]
+mod shell;
+#[cfg(not(feature = "simulated-shell"))]
+#[path = "shell_none.rs"]
 mod shell;
 mod sqlite;
 mod tools;

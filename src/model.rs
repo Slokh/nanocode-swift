@@ -20,7 +20,10 @@ struct Answer {
 impl Sender for HostSender {
     fn send(&self, request: Request) -> BoxFuture<'_, Result<Response, Error>> {
         Box::pin(async move {
-            let host = self.0.upgrade().ok_or_else(|| Error::new("the app stopped"))?;
+            let host = self
+                .0
+                .upgrade()
+                .ok_or_else(|| Error::new("the app stopped"))?;
             let body = match request.body.as_bytes() {
                 Some(bytes) => String::from_utf8(bytes.to_vec())
                     .map_err(|error| Error::new(format!("request body: {error}")))?,

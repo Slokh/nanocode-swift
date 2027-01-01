@@ -13,13 +13,13 @@ use nanocode::{
     NanocodeError, Origin, SubagentControl, Thinking, Tool, Tools,
     agent::input::UserInput,
     antigravity::GoogleBuilder as _,
-    pi::PiBuilder as _,
     backend::Prompt,
     backend::ToolCollection as _,
     durability::{
         InitialSettings, SessionRecord, SessionStore, Sql, SqlRow, SqlStatement, SqlStore,
         StoreError, StoreFuture,
     },
+    pi::PiBuilder as _,
     session_host::{
         Driven, InboxError, InboxHost, LogEntry, LoggedEvent, MovedQueued, Replaced, SessionLog,
         Submission, Submitted, TurnInbox, TurnRecord,
@@ -314,14 +314,14 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
             builder = builder.instructions(instructions.clone());
         }
     }
-    if config.provider != Provider::Pi
-        && (config.system_prompt.is_some() || config.output_schema.is_some() || config.max_model_calls.is_some())
-    {
-        return Err("system_prompt, output_schema and max_model_calls work only with the pi provider".to_owned());
+    if config.provider != Provider::Pi && !config.policy.is_empty() {
+        return Err("policy works only with the pi provider: the other harnesses keep their lab's own prompts".to_owned());
     }
     if config.provider == Provider::Pi {
         if config.workspace_tools != WorkspaceTools::None {
-            return Err("the pi provider takes host tools only: set workspace tools to none".to_owned());
+            return Err(
+                "the pi provider takes host tools only: set workspace tools to none".to_owned(),
+            );
         }
         let mut tools = config.workspace_tools(Provider::Pi, &host.shell)?;
         if let Some(gate) = &gate {

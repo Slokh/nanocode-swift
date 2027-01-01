@@ -274,6 +274,7 @@ public struct SessionConfiguration: Sendable {
   public var systemPrompt: String?
   public var outputSchema: JSON?
   public var maxModelCalls: Int?
+  public var allowedHosts: [String]?
   public var endpoint: String?
   public var authentication: Authentication
   public var maxTokens: Int?
@@ -332,9 +333,12 @@ public struct SessionConfiguration: Sendable {
     if let thinking { object["thinking"] = .string(thinking) }
     if let serviceTier { object["service_tier"] = .string(serviceTier) }
     if let instructions { object["instructions"] = .string(instructions) }
-    if let systemPrompt { object["system_prompt"] = .string(systemPrompt) }
-    if let outputSchema { object["output_schema"] = outputSchema }
-    if let maxModelCalls { object["max_model_calls"] = .number(Double(maxModelCalls)) }
+    var policy: [String: JSON] = [:]
+    if let systemPrompt { policy["system_prompt"] = .string(systemPrompt) }
+    if let outputSchema { policy["output_schema"] = outputSchema }
+    if let maxModelCalls { policy["max_model_calls"] = .number(Double(maxModelCalls)) }
+    if let allowedHosts { policy["allowed_hosts"] = .array(allowedHosts.map(JSON.string)) }
+    if !policy.isEmpty { object["policy"] = .object(policy) }
     if let endpoint { object["endpoint"] = .string(endpoint) }
     if let maxTokens { object["max_tokens"] = .number(Double(maxTokens)) }
     if let subagents { object["subagents"] = .bool(subagents) }
