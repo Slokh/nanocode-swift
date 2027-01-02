@@ -17,7 +17,7 @@ The Rust side of this package now sits on the SDK's `nanocode-app-host` crate. S
 
 - Payments run in the SDK's `nanocode-app-payments` crate. The external `mpp` and `tempo-alloy` crates are removed.
 - `WalletRecord` holds `account`, `keyAddress`, `expiry` and the SDK's `credentials` JSON. A wallet that an earlier build saved does not load, so the user signs in with Tempo ID again.
-- Payment channels are kept in `payments/channels.db` in the data directory. Channels from the earlier build are not read.
+- Payment channels stay in `payments/channels.db` in the data directory, now written by the SDK's channel store. Reading channels that the earlier build wrote was not tested.
 
 ## Saved sessions
 
