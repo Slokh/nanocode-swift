@@ -18,14 +18,13 @@ const tools = Mppx.create({
 })
 const toolCharge = tools.charge({ amount: '0.002', description: 'testnet tool' })
 
-const mcp = async (request) => {
-  const message = await request.json()
+const mcp = async (message) => {
   const result = await toolCharge(message)
   const reply =
     result.status === 402
       ? result.challenge
       : result.withReceipt({ jsonrpc: '2.0', id: message.id, result: { content: [{ type: 'text', text: 'tool ok' }] } })
-  return Response.json(reply)
+  return reply
 }
 
 const stream = mppx.tempo.session({ amount: '0.001', unitType: 'request', suggestedDeposit: '0.2', sse: true })
@@ -34,7 +33,6 @@ const charge = mppx.charge({ amount: '0.01', description: 'testnet check' })
 const session = mppx.tempo.session({ amount: '0.001', unitType: 'request', suggestedDeposit: '0.2' })
 
 const handler = async (request) => {
-  if (new URL(request.url).pathname.endsWith('/mcp')) return mcp(request)
   const path = new URL(request.url).pathname
   if (path.endsWith('/stream')) {
     const response = await stream(request)
@@ -53,6 +51,15 @@ const handler = async (request) => {
 http
   .createServer(async (req, res) => {
     try {
+      if (req.url.endsWith('/mcp')) {
+        const chunks = []
+        for await (const chunk of req) chunks.push(chunk)
+        const reply = await mcp(JSON.parse(Buffer.concat(chunks).toString()))
+        console.log(req.method, req.url, reply.error ? 'payment required' : 'paid')
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify(reply))
+        return
+      }
       const request = Incoming.fromNodeListener(req, res)
       await Incoming.waitForBody(request)
       const response = await handler(request)
