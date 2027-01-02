@@ -28,12 +28,23 @@ const mcp = async (request) => {
   return Response.json(reply)
 }
 
+const stream = mppx.tempo.session({ amount: '0.001', unitType: 'request', suggestedDeposit: '0.2', sse: true })
+
 const charge = mppx.charge({ amount: '0.01', description: 'testnet check' })
 const session = mppx.tempo.session({ amount: '0.001', unitType: 'request', suggestedDeposit: '0.2' })
 
 const handler = async (request) => {
   if (new URL(request.url).pathname.endsWith('/mcp')) return mcp(request)
-  const paid = new URL(request.url).pathname.endsWith('/session') ? session : charge
+  const path = new URL(request.url).pathname
+  if (path.endsWith('/stream')) {
+    const response = await stream(request)
+    if (response.status === 402) return response.challenge
+    return response.withReceipt(async function* () {
+      yield 'event: message\ndata: {"delta":"one"}\n\n'
+      yield 'event: message\ndata: {"delta":"two"}\n\n'
+    })
+  }
+  const paid = path.endsWith('/session') ? session : charge
   const response = await paid(request)
   if (response.status === 402) return response.challenge
   return response.withReceipt(Response.json({ id: 'resp_test', output: [] }))

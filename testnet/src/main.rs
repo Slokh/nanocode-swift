@@ -270,6 +270,21 @@ async fn run(base: String, rounds: u32) -> Result<(), String> {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("credentials") {
+        let (account, credentials) = credentials();
+        nanocode_platform::block_on(async {
+            let client = nanocode_http::client();
+            rpc(&client, "tempo_fundAddress", json!([account])).await;
+            for _ in 0..30 {
+                if balance(&client, &account).await > 0 {
+                    break;
+                }
+                nanocode_platform::sleep(Duration::from_secs(2)).await;
+            }
+        });
+        std::fs::write("credentials.json", credentials.to_string()).expect("write credentials");
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("install") {
         let (_, credentials) = credentials();
         let payments = Payments::new(Network::Testnet, Channels::Memory);

@@ -18,15 +18,26 @@ jobs:
           path: nanocodex
           ref: app-host
           repository: Slokh/nanocodex
+      - uses: actions/checkout@v4
+        with:
+          path: nanocode-ts
+          ref: app-host
+          repository: Slokh/nanocode-ts
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Build the check
         working-directory: nanocode-swift/testnet
         run: |
           rustup show
           cargo build
           npm install --no-audit --no-fund
+      - name: Build the TypeScript payments module
+        working-directory: nanocode-ts
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo rustc --lib --crate-type cdylib --target wasm32-unknown-unknown --profile payments --no-default-features --features payments
+          ls -l target/wasm32-unknown-unknown/payments/nanocode_wasm.wasm
       - name: Pay a test-network service with test money
         working-directory: nanocode-swift/testnet
         run: |
@@ -39,4 +50,6 @@ jobs:
           sleep 3
           cat server.log
           target/debug/testnet-payments http://127.0.0.1:8402/v1 3 || { cat server.log; exit 1; }
+          target/debug/testnet-payments credentials
+          node ts.ts ../../nanocode-ts/target/wasm32-unknown-unknown/payments/nanocode_wasm.wasm || { cat server.log; exit 1; }
           cat server.log
