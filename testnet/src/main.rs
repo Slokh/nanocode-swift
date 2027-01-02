@@ -147,12 +147,14 @@ async fn run(base: String, rounds: u32) -> Result<(), String> {
     println!("installed: {status}");
     let layer = payments.layer(Service::OpenAi, &base);
     let sender = nanocode_http::ClientSender::new(&client);
-    let url = format!("{base}/responses");
-    for round in 0..rounds {
-        let (status, body) = call(&layer, &sender, &url).await;
-        println!("round {round}: {status} {body}");
-        if status != 200 {
-            return Err(format!("round {round} was not paid: {status} {body}"));
+    for path in ["responses", "session"] {
+        let url = format!("{base}/{path}");
+        for round in 0..rounds {
+            let (status, body) = call(&layer, &sender, &url).await;
+            println!("{path} round {round}: {status} {body}");
+            if status != 200 {
+                return Err(format!("{path} round {round} was not paid: {status} {body}"));
+            }
         }
     }
     let after = balance(&client, &account).await;
@@ -170,7 +172,7 @@ fn main() {
     }
     let mut args = std::env::args().skip(1);
     let base = args.next().unwrap_or_else(|| "http://127.0.0.1:8402/v1".into());
-    let rounds = args.next().and_then(|rounds| rounds.parse().ok()).unwrap_or(2);
+    let rounds = args.next().and_then(|rounds| rounds.parse().ok()).unwrap_or(3);
     if let Err(error) = nanocode_platform::block_on(run(base, rounds)) {
         println!("FAILED: {error}");
         std::process::exit(1);

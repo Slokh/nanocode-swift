@@ -2,13 +2,17 @@ import http from 'node:http'
 import { Mppx, NodeListener, Request as Incoming, tempo } from 'mppx/server'
 
 const mppx = Mppx.create({
-  methods: [tempo.charge({ recipient: process.env.RECIPIENT, testnet: true })],
+  methods: [tempo({ recipient: process.env.RECIPIENT, testnet: true })],
   secretKey: process.env.MPP_SECRET_KEY,
   realm: 'testnet-check',
 })
 
+const charge = mppx.charge({ amount: '0.01', description: 'testnet check' })
+const session = mppx.tempo.session({ amount: '0.001', unitType: 'request', suggestedDeposit: '0.2' })
+
 const handler = async (request) => {
-  const response = await mppx.charge({ amount: '0.01', description: 'testnet check' })(request)
+  const paid = new URL(request.url).pathname.endsWith('/session') ? session : charge
+  const response = await paid(request)
   if (response.status === 402) return response.challenge
   return response.withReceipt(Response.json({ id: 'resp_test', output: [] }))
 }

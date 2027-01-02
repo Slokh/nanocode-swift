@@ -35,5 +35,5 @@ jobs:
           node server.mjs > server.log 2>&1 &
           sleep 3
           cat server.log
-          target/debug/testnet-payments http://127.0.0.1:8402/v1 2 || { cat server.log; exit 1; }
+          target/debug/testnet-payments http://127.0.0.1:8402/v1 3 || { cat server.log; exit 1; }
           cat server.log
