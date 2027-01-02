@@ -9,6 +9,16 @@ The Rust side of this package now sits on the SDK's `nanocode-app-host` crate. S
 - `HostTool` takes `needsApproval:` (default `false`). When it is `true`, the approval handler set with `setApprovalHandler` is asked before the tool runs; `.allowAlways(rule:)` with the tool's name stops further asks for that runtime.
 - The step-one typed surface (`startSession`, `AppSession`, `AppHost`, `AppSettings`, `AppTool`, `SessionEvent`) is removed. Use `NanocodeRuntime` with `setModel`, `setApprovalHandler` and `register`; `Examples/AppHost` shows the same flow.
 
+## Shell
+
+- The simulated shell is the SDK's psh workspace. The `shell` key of the start configuration, the bundled QuickJS shell and `ts-revision.json` are removed. `pip`, `wasm` and `node` no longer run in the simulated shell.
+
+## Payments and the wallet
+
+- Payments run in the SDK's `nanocode-app-payments` crate. The external `mpp` and `tempo-alloy` crates are removed.
+- `WalletRecord` holds `account`, `keyAddress`, `expiry` and the SDK's `credentials` JSON. A wallet that an earlier build saved does not load, so the user signs in with Tempo ID again.
+- Payment channels are kept in `payments/channels.db` in the data directory. Channels from the earlier build are not read.
+
 ## Saved sessions
 
 Saved sessions in `nanocode.sqlite` still open today: the records store and session log formats have not changed. Later steps of this restructure do not promise that, and an app may need to start from an empty data directory after updating.
