@@ -18,17 +18,17 @@ fn secret() -> [u8; 32] {
 }
 
 async fn rpc(client: &nanocode_http::Client, method: &str, params: Value) -> Value {
-    let reply: Value = client
+    let response = client
         .post(RPC)
         .json(&json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
         .send()
         .await
-        .expect("rpc send")
-        .json()
-        .await
-        .expect("rpc json");
-    println!("rpc {method}: {reply}");
-    reply
+        .map(nanocode_http::decode_flate_response)
+        .expect("rpc send");
+    let status = response.status();
+    let text = response.text().await.expect("rpc text");
+    println!("rpc {method}: {status} {text}");
+    serde_json::from_str(&text).unwrap_or(Value::Null)
 }
 
 async fn balance(client: &nanocode_http::Client, account: &str) -> u128 {
