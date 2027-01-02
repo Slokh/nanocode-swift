@@ -1,9 +1,8 @@
 import http from 'node:http'
-import { Mppx, tempo } from 'mppx/server'
+import { Mppx, NodeListener, Request as Incoming, tempo } from 'mppx/server'
 
-const recipient = process.env.RECIPIENT
 const mppx = Mppx.create({
-  methods: [tempo.charge({ recipient, testnet: true })],
+  methods: [tempo.charge({ recipient: process.env.RECIPIENT, testnet: true })],
   secretKey: process.env.MPP_SECRET_KEY,
   realm: 'testnet-check',
 })
@@ -15,5 +14,17 @@ const handler = async (request) => {
 }
 
 http
-  .createServer(Mppx.toNodeListener(handler))
+  .createServer(async (req, res) => {
+    try {
+      const request = Incoming.fromNodeListener(req, res)
+      await Incoming.waitForBody(request)
+      const response = await handler(request)
+      console.log(req.method, req.url, response.status)
+      await NodeListener.sendResponse(res, response)
+    } catch (error) {
+      console.error(error)
+      res.statusCode = 500
+      res.end(String(error))
+    }
+  })
   .listen(8402, '127.0.0.1', () => console.log('listening on 8402'))
