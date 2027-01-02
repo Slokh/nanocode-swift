@@ -1,5 +1,5 @@
 import http from 'node:http'
-import { Mppx, NodeListener, Request as Incoming, tempo } from 'mppx/server'
+import { Mppx, NodeListener, Request as Incoming, tempo, Transport } from 'mppx/server'
 import { privateKeyToAccount } from 'viem/accounts'
 
 const account = privateKeyToAccount(process.env.SERVER_KEY)
@@ -10,10 +10,29 @@ const mppx = Mppx.create({
   realm: 'testnet-check',
 })
 
+const tools = Mppx.create({
+  methods: [tempo({ account, recipient: account.address, testnet: true })],
+  secretKey: process.env.MPP_SECRET_KEY,
+  realm: 'testnet-check',
+  transport: Transport.mcp(),
+})
+const toolCharge = tools.charge({ amount: '0.002', description: 'testnet tool' })
+
+const mcp = async (request) => {
+  const message = await request.json()
+  const result = await toolCharge(message)
+  const reply =
+    result.status === 402
+      ? result.challenge
+      : result.withReceipt({ jsonrpc: '2.0', id: message.id, result: { content: [{ type: 'text', text: 'tool ok' }] } })
+  return Response.json(reply)
+}
+
 const charge = mppx.charge({ amount: '0.01', description: 'testnet check' })
 const session = mppx.tempo.session({ amount: '0.001', unitType: 'request', suggestedDeposit: '0.2' })
 
 const handler = async (request) => {
+  if (new URL(request.url).pathname.endsWith('/mcp')) return mcp(request)
   const paid = new URL(request.url).pathname.endsWith('/session') ? session : charge
   const response = await paid(request)
   if (response.status === 402) return response.challenge

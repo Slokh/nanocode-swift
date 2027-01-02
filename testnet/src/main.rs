@@ -147,6 +147,37 @@ async fn call(layer: &dyn Layer, sender: &dyn Sender, url: &str) -> (u16, String
     }
 }
 
+async fn tool(layer: &dyn Layer, sender: &dyn Sender, url: &str, id: u32) -> (u16, String) {
+    let mut headers = nanocode_http::header::HeaderMap::new();
+    headers.insert(
+        nanocode_http::header::CONTENT_TYPE,
+        nanocode_http::header::HeaderValue::from_static("application/json"),
+    );
+    let body = json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": "tools/call",
+        "params": {"name": "check", "arguments": {}},
+    });
+    let request = layer::Request {
+        method: nanocode_http::Method::POST,
+        url: url.to_owned(),
+        headers,
+        body: body.to_string().into(),
+    };
+    match layer.send(request, Next::new(sender)).await {
+        Ok(response) => {
+            let (status, _, mut body, _) = response.into_parts();
+            let mut bytes = Vec::new();
+            while let Some(chunk) = body.next().await {
+                bytes.extend(chunk.unwrap_or_default());
+            }
+            (status.as_u16(), String::from_utf8_lossy(&bytes).into_owned())
+        }
+        Err(error) => (0, error.to_string()),
+    }
+}
+
 async fn run(base: String, rounds: u32) -> Result<(), String> {
     let client = nanocode_http::client();
     let (account, credentials) = credentials();
@@ -218,6 +249,13 @@ async fn run(base: String, rounds: u32) -> Result<(), String> {
         println!("any {path}: {status} {body}");
         if status != 200 {
             return Err(format!("any {path} was not paid: {status} {body}"));
+        }
+    }
+    for round in 0..2 {
+        let (status, body) = tool(&layer, &sender, &format!("{base}/mcp"), round).await;
+        println!("tool round {round}: {status} {body}");
+        if status != 200 || !body.contains("tool ok") || !body.contains("org.paymentauth/receipt") {
+            return Err(format!("tool round {round} was not paid: {status} {body}"));
         }
     }
     let closed = any.close().await;
