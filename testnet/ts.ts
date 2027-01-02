@@ -37,8 +37,9 @@ for (const path of ['responses', 'session', 'session', 'stream', 'stream']) {
     method: 'POST',
   })
   const text = await response.text()
-  console.log(path, response.status, text)
+  console.log(path, response.status, response.headers.get('content-type'), JSON.stringify(text))
   if (response.status !== 200) fail(`${path} was not paid`)
+  if (path === 'stream' && !text.includes('"delta":"two"')) fail('the stream lost its events')
   if (text.includes('payment-receipt')) fail(`${path} leaked a receipt event`)
 }
 
