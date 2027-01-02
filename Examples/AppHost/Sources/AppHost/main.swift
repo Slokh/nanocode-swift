@@ -110,7 +110,7 @@ print("session \(session.id) opened in \(Int(Date().timeIntervalSince(started) *
 let requestID = Identifier.uuidv7()
 let events = session.events
 try await session.submit(question, requestID: requestID)
-let watch = Task {
+let watch = Task { () -> TurnReport? in
   for await event in events {
     if case .turn(let json) = event {
       let turn = TurnReport(json)
@@ -118,7 +118,7 @@ let watch = Task {
     }
     if case .failure(let error) = event { tally.lock.withLock { tally.failures.append(error) } }
   }
-  return nil as TurnReport?
+  return nil
 }
 let timeout = Task {
   try await Task.sleep(for: .seconds(180))
