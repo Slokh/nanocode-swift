@@ -1,7 +1,12 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nanocode_app_host::providers::Service;
-use nanocode_app_payments::{Channels, Network, Payments};
+use std::{collections::BTreeMap, sync::Arc};
+
+use nanocode_app_payments::{
+    ChannelKeeper, Channels, HostedChannelStore, KeepFuture, Network, Payments,
+};
+use nanocode_sync::Atom;
 use nanocode_http::layer::{self, Layer, Next, Sender};
 use nanocode_sync::StreamExt;
 use nanocode_tempo::{SigningKey, hex};
@@ -10,6 +15,24 @@ use serde_json::{Value, json};
 const RPC: &str = "https://rpc.moderato.tempo.xyz";
 const PATH_USD: &str = "0x20c0000000000000000000000000000000000000";
 const CHAIN: u64 = 42431;
+
+#[derive(Default)]
+struct Kept(Atom<BTreeMap<String, String>>);
+
+impl ChannelKeeper for Kept {
+    fn keep<'a>(&'a self, key: &'a str, entry: Option<&'a str>) -> KeepFuture<'a> {
+        println!("keep {key}: {entry:?}");
+        self.0.update(|kept| match entry {
+            Some(entry) => {
+                kept.insert(key.to_owned(), entry.to_owned());
+            }
+            None => {
+                kept.remove(key);
+            }
+        });
+        Box::pin(async { Ok(()) })
+    }
+}
 
 fn secret() -> [u8; 32] {
     let mut bytes = [0; 32];
@@ -141,7 +164,9 @@ async fn run(base: String, rounds: u32) -> Result<(), String> {
     if funded == 0 {
         return Err("the faucet did not fund the test account".into());
     }
-    let payments = Payments::new(Network::Testnet, Channels::Memory);
+    let kept = Arc::new(Kept::default());
+    let store = HostedChannelStore::open([], kept.clone()).map_err(|error| error.to_string())?;
+    let payments = Payments::new(Network::Testnet, Channels::Hosted(Arc::new(store)));
     payments.on_change(|message| println!("payments: {message}"));
     let status = payments.install(&credentials)?;
     println!("installed: {status}");
@@ -156,6 +181,33 @@ async fn run(base: String, rounds: u32) -> Result<(), String> {
                 return Err(format!("{path} round {round} was not paid: {status} {body}"));
             }
         }
+    }
+    let saved = kept.0.read(|kept| kept.values().cloned().collect::<Vec<_>>());
+    println!("reopening {} kept channels", saved.len());
+    if saved.is_empty() {
+        return Err("the session kept no channel".into());
+    }
+    let store = HostedChannelStore::open(saved, kept.clone()).map_err(|error| error.to_string())?;
+    let reopened = Payments::new(Network::Testnet, Channels::Hosted(Arc::new(store)));
+    let opened = Arc::new(Atom::new(false));
+    let seen = opened.clone();
+    reopened.on_change(move |message| {
+        println!("reopened: {message}");
+        if message.to_string().contains("opened a") {
+            seen.set(true);
+        }
+    });
+    reopened.install(&credentials)?;
+    let layer = reopened.layer(Service::OpenAi, &base);
+    for round in 0..2 {
+        let (status, body) = call(&layer, &sender, &format!("{base}/session")).await;
+        println!("reopened session round {round}: {status} {body}");
+        if status != 200 {
+            return Err(format!("reopened round {round} was not paid: {status} {body}"));
+        }
+    }
+    if opened.read(|opened| *opened) {
+        return Err("the reopened wallet opened a new channel instead of reusing the kept one".into());
     }
     let after = balance(&client, &account).await;
     println!("pathUSD after: {after} (spent {})", funded.saturating_sub(after));
