@@ -3,11 +3,9 @@ use std::sync::Arc;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{
-    bridge::Host,
-    config::{Configuration, McpServerConfig},
-    hand, mcp, runner, session, wallet,
-};
+use nanocode_app_host::settings::{Configuration, McpServerConfig};
+
+use crate::{bridge::Host, hand, mcp, runner, session, wallet};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -88,7 +86,7 @@ pub enum Command {
     },
     PermissionMode {
         session: String,
-        mode: crate::approvals::Mode,
+        mode: nanocode_app_host::approvals::Mode,
     },
     Checkpoint {
         session: String,
@@ -116,7 +114,7 @@ pub enum Command {
         server: String,
     },
     PlanSignIn {
-        provider: crate::config::Provider,
+        provider: nanocode_app_host::settings::Provider,
         #[serde(default)]
         redirect_uri: Option<String>,
     },
@@ -124,10 +122,10 @@ pub enum Command {
         code: String,
     },
     PlanStatus {
-        provider: crate::config::Provider,
+        provider: nanocode_app_host::settings::Provider,
     },
     PlanSignOut {
-        provider: crate::config::Provider,
+        provider: nanocode_app_host::settings::Provider,
     },
     HandStart(Box<hand::Start>),
     HandStop {

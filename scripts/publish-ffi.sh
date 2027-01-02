@@ -61,7 +61,7 @@ with zipfile.ZipFile(archive) as z:
   identifier=entry['LibraryIdentifier'];assert pathlib.PurePosixPath(identifier).name==identifier and identifier not in {'.','..'},'library identifier'
   assert entry['LibraryPath']=='libnanocode_swift.a' and entry['HeadersPath']=='Headers','library layout'
   member=f"NanocodeFFI.xcframework/{identifier}/{entry['LibraryPath']}";assert member in names,'library member';allowed.add(member)
-  for header in ['nanocode.h','module.modulemap']:
+  for header in ['nanocode_swiftFFI.h','module.modulemap']:
    name=f'NanocodeFFI.xcframework/{identifier}/Headers/{header}';assert z.read(name)==(pathlib.Path('include')/header).read_bytes(),'header bytes';allowed.add(name)
   destination=work/(identifier+'.a')
   with z.open(member) as source,destination.open('wb') as target:shutil.copyfileobj(source,target)

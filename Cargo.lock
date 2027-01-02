@@ -3655,6 +3655,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nanocode-app-host"
+version = "1.0.0"
+dependencies = [
+ "nanocode",
+ "nanocode-http",
+ "nanocode-process-contracts",
+ "nanocode-sync",
+ "nanocode-tool-runtime",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nanocode-audio"
 version = "1.0.0"
 dependencies = [
@@ -4567,6 +4580,7 @@ dependencies = [
  "libc",
  "mpp",
  "nanocode",
+ "nanocode-app-host",
  "nanocode-code-mode",
  "nanocode-home",
  "nanocode-http",

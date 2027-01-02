@@ -243,6 +243,13 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_BRIDGE_OUTLET_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_BRIDGE_OUTLET_METHOD0
+typedef void (*UniffiCallbackInterfaceBridgeOutletMethod0)(uint64_t, RustBuffer, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_APP_HOST_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_APP_HOST_METHOD0
 typedef void (*UniffiCallbackInterfaceAppHostMethod0)(uint64_t, RustBuffer, void* _Nonnull, 
@@ -268,6 +275,15 @@ typedef void (*UniffiCallbackInterfaceAppHostMethod3)(uint64_t, RustBuffer, Unif
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_BRIDGE_OUTLET
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_BRIDGE_OUTLET
+typedef struct UniffiVTableCallbackInterfaceBridgeOutlet {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceBridgeOutletMethod0 _Nonnull receive;
+} UniffiVTableCallbackInterfaceBridgeOutlet;
+
+#endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_APP_HOST
 #define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_APP_HOST
 typedef struct UniffiVTableCallbackInterfaceAppHost {
@@ -279,6 +295,46 @@ typedef struct UniffiVTableCallbackInterfaceAppHost {
     UniffiCallbackInterfaceAppHostMethod3 _Nonnull runTool;
 } UniffiVTableCallbackInterfaceAppHost;
 
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_CLONE_BRIDGE
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_CLONE_BRIDGE
+uint64_t uniffi_nanocode_swift_fn_clone_bridge(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_FREE_BRIDGE
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_FREE_BRIDGE
+void uniffi_nanocode_swift_fn_free_bridge(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_METHOD_BRIDGE_SEND
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_METHOD_BRIDGE_SEND
+void uniffi_nanocode_swift_fn_method_bridge_send(uint64_t ptr, RustBuffer message, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_METHOD_BRIDGE_STOP
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_METHOD_BRIDGE_STOP
+void uniffi_nanocode_swift_fn_method_bridge_stop(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_CLONE_BRIDGEOUTLET
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_CLONE_BRIDGEOUTLET
+uint64_t uniffi_nanocode_swift_fn_clone_bridgeoutlet(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_FREE_BRIDGEOUTLET
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_FREE_BRIDGEOUTLET
+void uniffi_nanocode_swift_fn_free_bridgeoutlet(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_INIT_CALLBACK_VTABLE_BRIDGEOUTLET
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_INIT_CALLBACK_VTABLE_BRIDGEOUTLET
+void uniffi_nanocode_swift_fn_init_callback_vtable_bridgeoutlet(const UniffiVTableCallbackInterfaceBridgeOutlet* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_METHOD_BRIDGEOUTLET_RECEIVE
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_METHOD_BRIDGEOUTLET_RECEIVE
+void uniffi_nanocode_swift_fn_method_bridgeoutlet_receive(uint64_t ptr, RustBuffer message, RustCallStatus *_Nonnull out_status
+);
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_CLONE_APPHOST
 #define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_CLONE_APPHOST
@@ -338,6 +394,11 @@ RustBuffer uniffi_nanocode_swift_fn_method_appsession_session_id(uint64_t ptr, R
 #ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_METHOD_APPSESSION_STOP
 #define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_METHOD_APPSESSION_STOP
 uint64_t uniffi_nanocode_swift_fn_method_appsession_stop(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_FUNC_START_BRIDGE
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_FUNC_START_BRIDGE
+uint64_t uniffi_nanocode_swift_fn_func_start_bridge(RustBuffer start, uint64_t outlet, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_FN_FUNC_START_SESSION
@@ -605,9 +666,33 @@ void ffi_nanocode_swift_rust_future_free_void(uint64_t handle
 void ffi_nanocode_swift_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_FUNC_START_BRIDGE
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_FUNC_START_BRIDGE
+uint16_t uniffi_nanocode_swift_checksum_func_start_bridge(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_FUNC_START_SESSION
 #define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_FUNC_START_SESSION
 uint16_t uniffi_nanocode_swift_checksum_func_start_session(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_METHOD_BRIDGE_SEND
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_METHOD_BRIDGE_SEND
+uint16_t uniffi_nanocode_swift_checksum_method_bridge_send(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_METHOD_BRIDGE_STOP
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_METHOD_BRIDGE_STOP
+uint16_t uniffi_nanocode_swift_checksum_method_bridge_stop(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_METHOD_BRIDGEOUTLET_RECEIVE
+#define UNIFFI_FFIDEF_UNIFFI_NANOCODE_SWIFT_CHECKSUM_METHOD_BRIDGEOUTLET_RECEIVE
+uint16_t uniffi_nanocode_swift_checksum_method_bridgeoutlet_receive(void
     
 );
 #endif

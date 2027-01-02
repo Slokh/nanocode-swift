@@ -22,10 +22,6 @@ use mpp::{
 };
 use nanocode::{
     ClaudeModel, Model, Tool,
-    codex::transport::host::{
-        ConnectedHost, HostConnectRequest, HostError, HostFuture, HostHttpResponse, HostTransport,
-        send_http,
-    },
     http::{self as layer, BoxFuture, Event, EventHook, Layer, Next},
 };
 use nanocode_mcp_tools::{
@@ -36,7 +32,9 @@ use reqwest::ResponseBuilderExt;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::{bridge::Host, config::McpServerConfig};
+use nanocode_app_host::{providers::Service, settings::McpServerConfig};
+
+use crate::bridge::Host;
 
 pub const MACH: u128 = 1_000_000;
 const PREPAID_REQUESTS: u32 = 2;
@@ -46,28 +44,13 @@ const MCP_TIMEOUT: Duration = Duration::from_secs(20);
 pub const MERCATOR: &str = "https://mercator.sh/mcp";
 pub const GATEWAY: &str = "https://gateway.tempo-dev.workers.dev/mcp";
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Service {
-    OpenAi,
-    Anthropic,
-}
-
-impl Service {
-    pub const fn url(self) -> &'static str {
-        match self {
-            Self::OpenAi => "https://openai.mpp.tempo.xyz/v1",
-            Self::Anthropic => "https://anthropic.mpp.tempo.xyz/v1/messages",
-        }
-    }
-
-    fn probe(self, url: &str) -> (String, &'static str) {
-        match self {
-            Self::OpenAi => (
-                format!("{}/responses", url.trim_end_matches('/')),
-                Model::Luna.as_str(),
-            ),
-            Self::Anthropic => (url.to_owned(), ClaudeModel::Haiku55.as_str()),
-        }
+fn probe(service: Service, url: &str) -> (String, &'static str) {
+    match service {
+        Service::OpenAi => (
+            format!("{}/responses", url.trim_end_matches('/')),
+            Model::Luna.as_str(),
+        ),
+        Service::Anthropic => (url.to_owned(), ClaudeModel::Haiku55.as_str()),
     }
 }
 
@@ -259,7 +242,7 @@ impl Payments {
     pub fn layer(&self, service: Service, url: &str) -> Result<Mpp, String> {
         Ok(Mpp {
             payments: self.clone(),
-            probe: service.probe(url),
+            probe: probe(service, url),
             client: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
@@ -637,84 +620,6 @@ impl Exchange for NextExchange<'_> {
             .map_err(|error| layer::Error::new(error.to_string()))?;
         *response.headers_mut() = to_http_headers(&headers);
         Ok(response.into())
-    }
-}
-
-pub struct Transport<L> {
-    layer: L,
-    client: nanocode_http::Client,
-}
-
-impl<L: Layer> Transport<L> {
-    pub fn new(layer: L) -> Self {
-        Self {
-            layer,
-            client: nanocode_http::Client::new(),
-        }
-    }
-}
-
-struct Layered<'a, L> {
-    layer: &'a L,
-    client: &'a nanocode_http::Client,
-}
-
-impl<L: Layer> layer::Sender for Layered<'_, L> {
-    fn send(
-        &self,
-        request: layer::Request,
-    ) -> BoxFuture<'_, Result<layer::Response, layer::Error>> {
-        Box::pin(async move {
-            let sender = nanocode_http::ClientSender::new(self.client);
-            self.layer.send(request, Next::new(&sender)).await
-        })
-    }
-}
-
-impl<L: Layer> HostTransport for Transport<L> {
-    fn connect<'a>(
-        &'a self,
-        _request: HostConnectRequest<'a>,
-    ) -> HostFuture<'a, Result<ConnectedHost, HostError>> {
-        Box::pin(async {
-            Err(HostError::new(
-                "this host sends web search requests over HTTPS only",
-            ))
-        })
-    }
-
-    fn http<'a>(
-        &'a self,
-        request: HostConnectRequest<'a>,
-        body: &'a str,
-    ) -> HostFuture<'a, Result<HostHttpResponse, HostError>> {
-        Box::pin(async move {
-            let sender = Layered {
-                layer: &self.layer,
-                client: &self.client,
-            };
-            send_http(&sender, request, body).await
-        })
-    }
-
-    fn sleep<'a>(&'a self, _session_id: &'a str, duration: Duration) -> HostFuture<'a, ()> {
-        Box::pin(nanocode::platform::sleep(duration))
-    }
-}
-
-#[derive(Clone)]
-pub struct Headers(pub nanocode_http::header::HeaderMap);
-
-impl Layer for Headers {
-    fn send<'a>(
-        &'a self,
-        mut request: layer::Request,
-        next: Next<'a>,
-    ) -> BoxFuture<'a, Result<layer::Response, layer::Error>> {
-        for (name, value) in &self.0 {
-            request.headers.insert(name, value.clone());
-        }
-        next.send(request)
     }
 }
 

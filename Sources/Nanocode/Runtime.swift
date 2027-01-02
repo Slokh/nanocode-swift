@@ -1,6 +1,6 @@
 import Foundation
 @_exported import NanocodeCore
-import NanocodeFFI
+import NanocodeAppHost
 import os
 
 public struct NanocodeError: LocalizedError, Sendable, Equatable {
@@ -165,13 +165,9 @@ public struct ModelResponse: Sendable {
   }
 }
 
-struct Pointer: @unchecked Sendable {
-  let raw: OpaquePointer
-}
-
 final class Router: @unchecked Sendable {
   struct State {
-    var handle: Pointer?
+    var handle: Bridge?
     var next: UInt64 = 1
     var pending: [UInt64: CheckedContinuation<JSON, Error>] = [:]
     var sessions: [String: [UUID: AsyncStream<SessionEvent>.Continuation]] = [:]
@@ -190,10 +186,7 @@ final class Router: @unchecked Sendable {
   func send(_ payload: JSON) {
     let data = payload.data()
     let handle = state.withLock { $0.stopped ? nil : $0.handle }
-    guard let handle else { return }
-    data.withUnsafeBytes { buffer in
-      nanocode_send(handle.raw, buffer.bindMemory(to: UInt8.self).baseAddress, buffer.count)
-    }
+    handle?.send(message: data)
   }
 
   func request(_ command: JSON) async throws -> JSON {
@@ -389,7 +382,7 @@ final class Router: @unchecked Sendable {
     }
   }
 
-  func stop() -> Pointer? {
+  func stop() -> Bridge? {
     let (handle, pending, sessions, listeners) = state.withLock { state in
       state.stopped = true
       let taken = (state.handle, state.pending, state.sessions, state.listeners)
@@ -406,33 +399,33 @@ final class Router: @unchecked Sendable {
   }
 }
 
-private let callback: NanocodeCallback = { context, data, length in
-  guard let context, let data else { return }
-  let router = Unmanaged<Router>.fromOpaque(context).takeUnretainedValue()
-  router.receive(Data(bytes: data, count: length))
+final class Outlet: BridgeOutlet, @unchecked Sendable {
+  weak var router: Router?
+
+  init(_ router: Router) { self.router = router }
+
+  func receive(message: Data) { router?.receive(message) }
 }
 
 public final class NanocodeRuntime: @unchecked Sendable {
   let router: Router
-  private let context: UnsafeMutableRawPointer
   public let dataDirectory: URL
 
   public init(dataDirectory: URL) throws {
     self.dataDirectory = dataDirectory
     try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
     router = Router()
-    context = Unmanaged.passRetained(router).toOpaque()
     guard let shell = Bundle.module.url(forResource: "shell", withExtension: nil) else {
       throw NanocodeError("the shell's JavaScript is missing from the package")
     }
     let config: [String: JSON] = ["data_dir": .string(dataDirectory.path), "shell": .string(shell.path)]
-    let data = JSON.object(config).data()
-    let handle = data.withUnsafeBytes { buffer in
-      nanocode_start(buffer.bindMemory(to: UInt8.self).baseAddress, buffer.count, callback, context)
+    let bridge: Bridge
+    do {
+      bridge = try startBridge(start: JSON.object(config).data(), outlet: Outlet(router))
+    } catch {
+      throw NanocodeError("the nanocode runtime did not start: \(error)")
     }
-    guard let handle else { throw NanocodeError("the nanocode runtime did not start") }
-    let pointer = Pointer(raw: handle)
-    router.state.withLock { $0.handle = pointer }
+    router.state.withLock { $0.handle = bridge }
   }
 
   public static func standard(named name: String = "nanocode") throws -> NanocodeRuntime {
@@ -441,12 +434,7 @@ public final class NanocodeRuntime: @unchecked Sendable {
   }
 
   deinit {
-    let handle = router.stop()
-    let context = self.context
-    if let handle {
-      nanocode_stop(handle.raw)
-    }
-    Unmanaged<Router>.fromOpaque(context).release()
+    router.stop()?.stop()
   }
 
   @discardableResult

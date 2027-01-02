@@ -14,13 +14,13 @@ use nanocode_tool_runtime::remote::{BusyKind, HandActivity};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use nanocode_app_host::settings::{HostTool, WorkspaceTools};
+
 use crate::{
     bridge::Host,
-    config::WorkspaceTools,
     files::NativeFiles,
     session::text,
     shell::{Shell, Simulated},
-    tools::HostTool,
 };
 
 #[derive(Deserialize)]

@@ -19,7 +19,9 @@ use nanocode::oai::auth::{
 };
 use serde_json::{Value, json};
 
-use crate::{bridge::Host, config::Provider, session::text};
+use nanocode_app_host::{providers::no_google_plan, settings::Provider};
+
+use crate::{bridge::Host, session::text};
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -242,7 +244,7 @@ pub async fn sign_in(
         Provider::Codex => Ok(chatgpt_status(
             chatgpt(host).await?.start_login().await.map_err(text)?,
         )),
-        Provider::Antigravity => Err(crate::config::no_google_plan()),
+        Provider::Antigravity => Err(no_google_plan()),
         Provider::Pi => Err(NO_PI_PLAN.to_owned()),
     }
 }
@@ -259,7 +261,7 @@ pub async fn status(host: &Arc<Host>, provider: Provider) -> Result<Value, Strin
         Provider::Codex => Ok(chatgpt_status(
             chatgpt(host).await?.status().await.map_err(text)?,
         )),
-        Provider::Antigravity => Err(crate::config::no_google_plan()),
+        Provider::Antigravity => Err(no_google_plan()),
         Provider::Pi => Err(NO_PI_PLAN.to_owned()),
     }
 }
@@ -268,7 +270,7 @@ pub async fn sign_out(host: &Arc<Host>, provider: Provider) -> Result<Value, Str
     match provider {
         Provider::Claude => claude(host)?.logout().await.map_err(text)?,
         Provider::Codex => chatgpt(host).await?.logout().await.map_err(text)?,
-        Provider::Antigravity => return Err(crate::config::no_google_plan()),
+        Provider::Antigravity => return Err(no_google_plan()),
         Provider::Pi => return Err(NO_PI_PLAN.to_owned()),
     }
     Ok(Value::Null)

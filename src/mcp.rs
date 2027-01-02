@@ -7,7 +7,9 @@ use nanocode_sync::Slot;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{bridge::Host, config::McpServerConfig, session::text};
+use nanocode_app_host::settings::McpServerConfig;
+
+use crate::{bridge::Host, session::text};
 
 #[derive(Serialize, Deserialize)]
 struct Stored {

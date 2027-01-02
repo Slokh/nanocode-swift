@@ -32,7 +32,7 @@ let linked: [Target] = [
   ffi,
   .target(
     name: "Nanocode",
-    dependencies: ["NanocodeCore", "NanocodeFFI"],
+    dependencies: ["NanocodeCore", "NanocodeAppHost"],
     resources: [.copy("Resources/shell")],
     linkerSettings: [
       .linkedFramework("Security"),

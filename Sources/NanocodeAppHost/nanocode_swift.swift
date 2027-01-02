@@ -592,6 +592,24 @@ fileprivate struct FfiConverterString: FfiConverter {
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterData: FfiConverterRustBuffer {
+    typealias SwiftType = Data
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Data {
+        let len: Int32 = try readInt(&buf)
+        return Data(try readBytes(&buf, count: Int(len)))
+    }
+
+    public static func write(_ value: Data, into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        writeBytes(&buf, value)
+    }
+}
+
 
 
 
@@ -1131,6 +1149,333 @@ public func FfiConverterTypeAppSession_lift(_ handle: UInt64) throws -> AppSessi
 #endif
 @Sendable public func FfiConverterTypeAppSession_lower(_ value: AppSession) -> UInt64 {
     return FfiConverterTypeAppSession.lower(value)
+}
+
+
+
+
+
+
+public protocol BridgeProtocol: AnyObject, Sendable {
+    
+    func send(message: Data) 
+    
+    func stop() 
+    
+}
+open class Bridge: BridgeProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nanocode_swift_fn_clone_bridge(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nanocode_swift_fn_free_bridge(handle, $0) }
+    }
+
+    
+
+    
+open func send(message: Data)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nanocode_swift_fn_method_bridge_send(
+            self.uniffiCloneHandle(),
+        FfiConverterData.lower(message),uniffiCallStatus
+    )
+}
+}
+    
+open func stop()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nanocode_swift_fn_method_bridge_stop(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBridge: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = Bridge
+
+    public static func lift(_ handle: UInt64) throws -> Bridge {
+        return Bridge(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: Bridge) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Bridge {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: Bridge, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBridge_lift(_ handle: UInt64) throws -> Bridge {
+    return try FfiConverterTypeBridge.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeBridge_lower(_ value: Bridge) -> UInt64 {
+    return FfiConverterTypeBridge.lower(value)
+}
+
+
+
+
+
+
+public protocol BridgeOutlet: AnyObject, Sendable {
+    
+    func receive(message: Data) 
+    
+}
+open class BridgeOutletImpl: BridgeOutlet, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nanocode_swift_fn_clone_bridgeoutlet(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nanocode_swift_fn_free_bridgeoutlet(handle, $0) }
+    }
+
+    
+
+    
+open func receive(message: Data)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nanocode_swift_fn_method_bridgeoutlet_receive(
+            self.uniffiCloneHandle(),
+        FfiConverterData.lower(message),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceBridgeOutlet {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceBridgeOutlet = UniffiVTableCallbackInterfaceBridgeOutlet(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeBridgeOutlet.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface BridgeOutlet: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeBridgeOutlet.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface BridgeOutlet: handle missing in uniffiClone")
+            }
+        },
+        receive: { (
+            uniffiHandle: UInt64,
+            message: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            nonisolated(unsafe) let message = message
+
+            let makeCall: @Sendable () throws -> () = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeBridgeOutlet.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.receive(
+                     message: try FfiConverterData.lift(message)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceBridgeOutlet> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceBridgeOutlet>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitBridgeOutlet() {
+    uniffi_nanocode_swift_fn_init_callback_vtable_bridgeoutlet(UniffiCallbackInterfaceBridgeOutlet.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBridgeOutlet: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<BridgeOutlet>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = BridgeOutlet
+
+    public static func lift(_ handle: UInt64) throws -> BridgeOutlet {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return BridgeOutletImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: BridgeOutlet) -> UInt64 {
+         if let rustImpl = value as? BridgeOutletImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BridgeOutlet {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: BridgeOutlet, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBridgeOutlet_lift(_ handle: UInt64) throws -> BridgeOutlet {
+    return try FfiConverterTypeBridgeOutlet.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeBridgeOutlet_lower(_ value: BridgeOutlet) -> UInt64 {
+    return FfiConverterTypeBridgeOutlet.lower(value)
 }
 
 
@@ -1972,6 +2317,15 @@ private func uniffiForeignFutureDroppedCallback(handle: UInt64) {
 public func uniffiForeignFutureHandleCountNanocodeSwift() -> Int {
     UNIFFI_FOREIGN_FUTURE_HANDLE_MAP.count
 }
+public func startBridge(start: Data, outlet: BridgeOutlet)throws  -> Bridge  {
+    return try  FfiConverterTypeBridge_lift(try rustCallWithError(FfiConverterTypeAppHostError_lift) {
+        uniffiCallStatus in
+    uniffi_nanocode_swift_fn_func_start_bridge(
+        FfiConverterData.lower(start),
+        FfiConverterTypeBridgeOutlet_lower(outlet),uniffiCallStatus
+    )
+})
+}
 public func startSession(settings: AppSettings, host: AppHost)async throws  -> AppSession  {
     return
         try  await uniffiRustCallAsync(
@@ -2004,6 +2358,7 @@ private let initializationResult: InitializationResult = {
     }
 
     uniffiCallbackInitAppHost()
+    uniffiCallbackInitBridgeOutlet()
     return InitializationResult.ok
 }()
 

@@ -13,7 +13,9 @@ use nanocode_tool_runtime::attachment::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{bridge::Host, config::WorkspaceTools, session::text, tools::HostTool};
+use nanocode_app_host::settings::{HostTool, WorkspaceTools};
+
+use crate::{bridge::Host, session::text};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

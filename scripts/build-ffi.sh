@@ -29,7 +29,7 @@ done
 cargo build "${flags[@]}" "${targets[@]/#/--target=}"
 rm -rf build/headers build/.xcframework
 mkdir -p build/headers
-cp include/nanocode.h include/nanocode_swiftFFI.h include/module.modulemap build/headers/
+cp include/nanocode_swiftFFI.h include/module.modulemap build/headers/
 arguments=()
 for platform in $platforms; do
   libraries=()

@@ -1,6 +1,5 @@
 use std::{
     collections::BTreeMap,
-    ffi::c_void,
     path::PathBuf,
     sync::{
         Arc,
@@ -23,20 +22,17 @@ use crate::{
     shell::Shell,
 };
 
-pub type Callback = unsafe extern "C" fn(context: *mut c_void, data: *const u8, length: usize);
-
-#[derive(Clone, Copy)]
-struct Outlet {
-    callback: Callback,
-    context: usize,
+#[uniffi::export(with_foreign)]
+pub trait BridgeOutlet: Send + Sync {
+    fn receive(&self, message: Vec<u8>);
 }
 
-unsafe impl Send for Outlet {}
-unsafe impl Sync for Outlet {}
+#[derive(Clone)]
+struct Outlet(Arc<dyn BridgeOutlet>);
 
 impl Outlet {
     fn send(&self, bytes: &[u8]) {
-        unsafe { (self.callback)(self.context as *mut c_void, bytes.as_ptr(), bytes.len()) }
+        self.0.receive(bytes.to_vec());
     }
 }
 
@@ -59,7 +55,7 @@ pub struct Host {
     pub hands: Hands,
     pub runners: Runners,
     pub payments: Payments,
-    pub rules: Atom<Vec<String>>,
+    pub rules: nanocode_app_host::approvals::Rules,
     pub logins: Atom<BTreeMap<String, Arc<Slot<McpLogin>>>>,
     pub shell: Arc<Shell>,
 }
@@ -265,15 +261,15 @@ fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
         hands: Hands::default(),
         runners: Runners::default(),
         payments,
-        rules: Atom::default(),
+        rules: Arc::default(),
         logins: Atom::default(),
     });
     host.payments.attach(&host);
     Ok(Handle { host, runtime })
 }
 
-fn receive(handle: &Handle, bytes: &[u8]) {
-    let host = Arc::clone(&handle.host);
+fn receive(host: &Arc<Host>, runtime: &tokio::runtime::Handle, bytes: &[u8]) {
+    let host = Arc::clone(host);
     let envelope = match serde_json::from_slice::<Envelope>(bytes) {
         Ok(envelope) => envelope,
         Err(error) => {
@@ -291,7 +287,7 @@ fn receive(handle: &Handle, bytes: &[u8]) {
             return;
         }
     };
-    handle.runtime.spawn(async move {
+    runtime.spawn(async move {
         let result = command::execute(&host, envelope.command).await;
         if let Some(id) = envelope.id {
             match &result {
@@ -310,55 +306,52 @@ fn receive(handle: &Handle, bytes: &[u8]) {
     });
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nanocode_start(
-    config: *const u8,
-    length: usize,
-    callback: Callback,
-    context: *mut c_void,
-) -> *mut Handle {
-    let outlet = Outlet {
-        callback,
-        context: context as usize,
-    };
-    let bytes = if config.is_null() {
-        &[][..]
-    } else {
-        unsafe { std::slice::from_raw_parts(config, length) }
-    };
-    let started = serde_json::from_slice::<Start>(bytes)
+#[derive(uniffi::Object)]
+pub struct Bridge {
+    host: Arc<Host>,
+    runtime: tokio::runtime::Handle,
+    handle: Slot<Handle>,
+}
+
+#[uniffi::export]
+pub fn start_bridge(
+    start: Vec<u8>,
+    outlet: Arc<dyn BridgeOutlet>,
+) -> Result<Arc<Bridge>, crate::app::AppHostError> {
+    let started = serde_json::from_slice::<Start>(&start)
         .map_err(|error| format!("start configuration: {error}"))
-        .and_then(|config| start(config, outlet));
-    match started {
-        Ok(handle) => Box::into_raw(Box::new(handle)),
-        Err(error) => {
-            if let Ok(bytes) = serde_json::to_vec(&json!({"fatal": error})) {
-                outlet.send(&bytes);
-            }
-            std::ptr::null_mut()
+        .and_then(|config| self::start(config, Outlet(outlet)))?;
+    Ok(Arc::new(Bridge {
+        host: Arc::clone(&started.host),
+        runtime: started.runtime.handle().clone(),
+        handle: Slot::new(Some(started)),
+    }))
+}
+
+#[uniffi::export]
+impl Bridge {
+    pub fn send(&self, message: Vec<u8>) {
+        if !self.handle.is_empty() {
+            receive(&self.host, &self.runtime, &message);
+        }
+    }
+
+    pub fn stop(&self) {
+        if let Some(handle) = self.handle.take() {
+            stop(handle);
         }
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nanocode_send(handle: *mut Handle, data: *const u8, length: usize) {
-    let Some(handle) = (unsafe { handle.as_ref() }) else {
-        return;
-    };
-    let bytes = if data.is_null() {
-        &[][..]
-    } else {
-        unsafe { std::slice::from_raw_parts(data, length) }
-    };
-    receive(handle, bytes);
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        if let Some(handle) = self.handle.take() {
+            stop(handle);
+        }
+    }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn nanocode_stop(handle: *mut Handle) {
-    if handle.is_null() {
-        return;
-    }
-    let handle = unsafe { Box::from_raw(handle) };
+fn stop(handle: Handle) {
     let host = Arc::clone(&handle.host);
     handle.runtime.block_on(async move {
         host.hands.stop_all().await;

@@ -1,12 +1,11 @@
 #![allow(clippy::missing_safety_doc)]
 
+mod accounts;
 pub mod app;
-mod approvals;
-mod bridge;
+pub mod bridge;
 mod capabilities;
 mod catalog;
 mod command;
-mod config;
 mod files;
 mod hand;
 mod mcp;
@@ -14,7 +13,6 @@ mod model;
 mod payments;
 mod plans;
 mod runner;
-mod sandbox;
 mod session;
 #[cfg(feature = "simulated-shell")]
 mod shell;
@@ -25,6 +23,6 @@ mod sqlite;
 mod tools;
 mod wallet;
 
-pub use bridge::{Callback, Handle, nanocode_send, nanocode_start, nanocode_stop};
+pub use bridge::{Bridge, BridgeOutlet, start_bridge};
 
 uniffi::setup_scaffolding!();

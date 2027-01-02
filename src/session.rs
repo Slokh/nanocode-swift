@@ -25,6 +25,11 @@ use nanocode::{
         Submission, Submitted, TurnInbox, TurnRecord,
     },
 };
+use nanocode_app_host::{
+    approvals::{Gate, Mode},
+    providers,
+    settings::{Configuration, Fork, Provider, WorkspaceTools},
+};
 use nanocode_code_mode::embedded::HostFuture;
 use nanocode_sync::Atom;
 use serde::Deserialize;
@@ -32,9 +37,8 @@ use serde_json::{Map, Value, json};
 use tokio::sync::Notify;
 
 use crate::{
-    approvals::{Gate, Mode},
+    accounts::{AppAccounts, AppApprover},
     bridge::Host,
-    config::{Configuration, Fork, Provider, WorkspaceTools},
     sqlite::SqliteSql,
 };
 
@@ -196,7 +200,8 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
     }
     let gate = (config.permission_mode.is_some() || config.observe_edits).then(|| {
         Gate::new(
-            host,
+            Arc::new(AppApprover(Arc::downgrade(host))),
+            Arc::clone(&host.rules),
             &workspace,
             config.permission_mode.unwrap_or(Mode::FullAccess),
             config.observe_edits,
@@ -228,12 +233,17 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
         None => tool,
     }));
     let mut builder = Nanocode::builder();
+    let accounts = AppAccounts::of(host);
     let claude_client = match config.provider {
-        Provider::Claude => Some(crate::config::claude_client(host, &config, &host.payments)?),
+        Provider::Claude => Some(providers::claude_client(&accounts, &config)?),
         Provider::Codex | Provider::Antigravity | Provider::Pi => None,
     };
     if let Some(client) = &claude_client {
-        let mut tools = config.workspace_tools(Provider::Claude, &host.shell)?;
+        let mut tools = config.workspace_tools(
+            Provider::Claude,
+            Arc::new(crate::files::NativeFiles),
+            Arc::new(crate::shell::Simulated(Arc::clone(&host.shell))),
+        )?;
         if let Some(gate) = &gate {
             tools = gate.tools(tools, workspace.clone(), false)?;
         }
@@ -272,9 +282,12 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
         let Some(codex_model) = model.as_codex() else {
             return Err(format!("{model} is not a Codex model"));
         };
-        let client =
-            crate::config::codex_client(host, &config, codex_model, &host.payments).await?;
-        let mut tools = config.workspace_tools(Provider::Codex, &host.shell)?;
+        let client = providers::codex_client(&accounts, &config, codex_model).await?;
+        let mut tools = config.workspace_tools(
+            Provider::Codex,
+            Arc::new(crate::files::NativeFiles),
+            Arc::new(crate::shell::Simulated(Arc::clone(&host.shell))),
+        )?;
         if let Some(gate) = &gate {
             tools = gate.tools(tools, workspace.clone(), true)?;
         }
@@ -282,11 +295,11 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
             tools = tools.add_shared_tool(Arc::clone(tool)).map_err(text)?;
         }
         if config.web_search
-            && let Some(search) = crate::config::codex_web_search(&config, &host.payments)?
+            && let Some(search) = providers::codex_web_search(&accounts, &config)?
         {
             tools = tools.add_shared_tool(search).map_err(text)?;
         }
-        let environment = config.codex_environment();
+        let environment = config.codex_environment(crate::files::today);
         let mut harness = CodexHarness::new(client)
             .configure(move |codex| {
                 Ok(match &environment {
@@ -304,7 +317,7 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
         if config.workspace_tools != WorkspaceTools::All {
             return Err("the antigravity harness runs its own native workspace tools and takes only the all workspace tools mode".to_owned());
         }
-        let harness = crate::config::google_harness(host, &config, &model).await?;
+        let harness = providers::google_harness(&accounts, &config, &model).await?;
         let mut tools = Tools::builder().without_defaults().build().map_err(text)?;
         for tool in &shared {
             tools = tools.add_shared_tool(Arc::clone(tool)).map_err(text)?;
@@ -323,14 +336,18 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
                 "the pi provider takes host tools only: set workspace tools to none".to_owned(),
             );
         }
-        let mut tools = config.workspace_tools(Provider::Pi, &host.shell)?;
+        let mut tools = config.workspace_tools(
+            Provider::Pi,
+            Arc::new(crate::files::NativeFiles),
+            Arc::new(crate::shell::Simulated(Arc::clone(&host.shell))),
+        )?;
         if let Some(gate) = &gate {
             tools = gate.tools(tools, workspace.clone(), false)?;
         }
         for tool in &shared {
             tools = tools.add_shared_tool(Arc::clone(tool)).map_err(text)?;
         }
-        builder = builder.pi(crate::config::pi_harness(host, &config, tools)?);
+        builder = builder.pi(providers::pi_harness(&accounts, &config, tools)?);
     }
     if config.subagents == Some(false) {
         builder = builder.without_subagents();

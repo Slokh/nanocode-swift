@@ -1,21 +1,11 @@
 use std::sync::{Arc, Weak};
 
 use nanocode::{FunctionHandler, FunctionTool, tool_contract::ToolContext};
+use nanocode_app_host::settings::HostTool;
 use nanocode_code_mode::embedded::HostFuture;
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::bridge::Host;
-
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct HostTool {
-    pub name: String,
-    pub description: String,
-    pub parameters: Value,
-    #[serde(default)]
-    pub content: bool,
-}
 
 struct Bridge(Weak<Host>);
 
