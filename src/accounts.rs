@@ -31,7 +31,9 @@ impl Accounts for Host {
     fn claude_plan(&self) -> Result<Arc<dyn ClaudeAuthProvider>, String> {
         crate::plans::claude_provider(&self.me()?)
     }
+}
 
+impl nanocode_app_codex::ChatGptPlan for Host {
     fn chatgpt_plan(&self) -> BoxFuture<'_, Result<OpenAiAuth, String>> {
         Box::pin(async move { crate::plans::chatgpt_auth(&self.me()?).await })
     }

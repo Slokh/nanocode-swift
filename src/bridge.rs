@@ -194,6 +194,14 @@ fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
         core: AppCore::new(
             host.clone() as std::sync::Weak<dyn nanocode_app_host::host::Host>,
             start.data_dir.clone(),
+            vec![
+                Arc::new(nanocode_app_host::claude::Claude),
+                Arc::new(nanocode_app_codex::Codex::new(
+                    host.clone() as std::sync::Weak<dyn nanocode_app_codex::ChatGptPlan>
+                )),
+                Arc::new(nanocode_app_pi::Pi),
+                Arc::new(nanocode_app_antigravity::Antigravity),
+            ],
         ),
         outlet,
         shell: Arc::new(Shell::new(

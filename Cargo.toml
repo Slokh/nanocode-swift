@@ -22,7 +22,10 @@ simulated-shell = ["dep:nanocode-python", "dep:rquickjs", "dep:wasmi"]
 
 [dependencies]
 nanocode = { path = "../nanocodex/crates/nanocode", default-features = false, features = ["antigravity", "codex", "local-cells", "pi", "subagents"] }
+nanocode-app-antigravity = { path = "../nanocodex/crates/app/antigravity" }
+nanocode-app-codex = { path = "../nanocodex/crates/app/codex" }
 nanocode-app-host = { path = "../nanocodex/crates/app/host" }
+nanocode-app-pi = { path = "../nanocodex/crates/app/pi" }
 nanocode-code-mode = { path = "../nanocodex/crates/runtime/code-mode" }
 nanocode-sync = { path = "../nanocodex/crates/core/sync" }
 nanocode-process-contracts = { path = "../nanocodex/crates/core/process" }
