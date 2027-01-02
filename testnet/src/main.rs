@@ -252,6 +252,10 @@ async fn run(base: String, rounds: u32) -> Result<(), String> {
         }
     }
     for round in 0..2 {
+        let (status, body) = call(&layer, &sender, &format!("{base}/stream")).await;
+        println!("rust stream round {round}: {status} {body:?}");
+    }
+    for round in 0..2 {
         let (status, body) = tool(&layer, &sender, &format!("{base}/mcp"), round).await;
         println!("tool round {round}: {status} {body}");
         if status != 200 || !body.contains("tool ok") || !body.contains("org.paymentauth/receipt") {
