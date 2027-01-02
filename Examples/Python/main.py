@@ -55,7 +55,7 @@ def receive(_context, data, length):
         finished.set()
 
 
-config = json.dumps({"data_dir": tempfile.mkdtemp(prefix="libnanocode-"), "shell": sys.argv[3]}).encode()
+config = json.dumps({"data_dir": tempfile.mkdtemp(prefix="libnanocode-")}).encode()
 runtime = library.nanocode_start(config, len(config), receive, None)
 send({"id": 1, "command": {"open": {
     "session_id": SESSION, "provider": "claude", "model": "claude-haiku-5-5", "endpoint": sys.argv[2],

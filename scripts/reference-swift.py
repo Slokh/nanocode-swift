@@ -23,7 +23,7 @@ def require(condition, message):
 def inputs():
     untracked = subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '--', 'Sources', 'src', 'include', 'Examples'], text=True).strip()
     require(not untracked, 'untracked compiler inputs must be committed before qualification: ' + untracked)
-    names = subprocess.check_output(['git', 'ls-files', '-z', '--', 'Sources', 'src', 'include', 'Examples', 'Cargo.toml', 'Cargo.lock', 'Package.swift', 'sdk-revision.json', 'ts-revision.json', 'rust-toolchain.toml', '.cargo/config.toml'], text=True).split('\0')
+    names = subprocess.check_output(['git', 'ls-files', '-z', '--', 'Sources', 'src', 'include', 'Examples', 'Cargo.toml', 'Cargo.lock', 'Package.swift', 'sdk-revision.json', 'rust-toolchain.toml', '.cargo/config.toml'], text=True).split('\0')
     paths = {root / name for name in names if name}
     paths.update((root / 'scripts').glob('reference*'))
     paths.add(root / 'scripts/publish-ffi.sh')
@@ -124,7 +124,7 @@ if mode == '_apple':
     sdk = subprocess.check_output(['xcrun', '--sdk', 'macosx', '--show-sdk-path'], text=True).strip()
     checks['c'] = run(work, 'c', ['bash', 'Examples/C/build.sh'], {'SDKROOT': sdk})
     checks['python'] = run(work, 'python', ['bash', 'Examples/Python/build.sh'], {'SDKROOT': sdk})
-    checks['macos_runtime'] = run(work, 'macos-runtime', [sys.executable, '-I', 'scripts/reference-ffi-shell.py', str(root / 'build/python/libnanocode.dylib'), str(root / 'Sources/Nanocode/Resources/shell'), str(work)])
+    checks['macos_runtime'] = run(work, 'macos-runtime', [sys.executable, '-I', 'scripts/reference-ffi-shell.py', str(root / 'build/python/libnanocode.dylib'), str(work)])
     require(subprocess.check_output(['xcodegen', '--version'], text=True).strip() == 'Version: 2.46.0', 'XcodeGen must be 2.46.0')
     checks['xcodegen'] = run(work, 'xcodegen', ['xcodegen', 'generate', '--spec', 'Examples/Demo/project.yml'])
     for name, scheme, destination in [('demo_macos', 'NanocodeDemo-macOS', 'generic/platform=macOS'), ('demo_ios', 'NanocodeDemo-iOS', 'generic/platform=iOS Simulator')]:

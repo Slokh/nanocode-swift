@@ -59,14 +59,14 @@ static void until(int *flag) {
 }
 
 int main(int argc, char **argv) {
-  if (argc < 3) {
-    fprintf(stderr, "usage: %s ENDPOINT SHELL_RESOURCES\n", argv[0]);
+  if (argc < 2) {
+    fprintf(stderr, "usage: %s ENDPOINT\n", argv[0]);
     return 2;
   }
   char directory[] = "/tmp/libnanocode-XXXXXX";
   if (!mkdtemp(directory)) return 1;
   char json[4096];
-  snprintf(json, sizeof json, "{\"data_dir\":\"%s\",\"shell\":\"%s\"}", directory, argv[2]);
+  snprintf(json, sizeof json, "{\"data_dir\":\"%s\"}", directory);
   runtime = nanocode_start((const uint8_t *)json, strlen(json), receive, NULL);
   if (!runtime) return 1;
   snprintf(json, sizeof json,

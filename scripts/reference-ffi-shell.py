@@ -1,5 +1,5 @@
 import ctypes,json,pathlib,sys,threading,time
-root=pathlib.Path(sys.argv[3]).resolve()
+root=pathlib.Path(sys.argv[2]).resolve()
 library=ctypes.CDLL(sys.argv[1])
 Callback=ctypes.CFUNCTYPE(None,ctypes.c_void_p,ctypes.POINTER(ctypes.c_uint8),ctypes.c_size_t)
 library.nanocode_start.restype=ctypes.c_void_p
@@ -13,7 +13,7 @@ def receive(context,data,size):
     if 'reply' in value: replies[value['reply']]=value;ready.set()
     if 'fatal' in value: print(json.dumps(value),flush=True);ready.set()
 workspace=root/'ffi-probe-workspace';workspace.mkdir(exist_ok=True)
-config=json.dumps({'data_dir':str(root/'ffi-probe-data'),'shell':sys.argv[2]}).encode()
+config=json.dumps({'data_dir':str(root/'ffi-probe-data')}).encode()
 runtime=library.nanocode_start(config,len(config),receive,None)
 if not runtime: raise RuntimeError('nanocode_start returned null')
 cases=[('shell',"printf 'b\na\n' | sort"),('python',"python3 -c 'import sys; print(sys.version.split()[0], sys.platform)'"),('numpy',"python3 -c 'import numpy as np; print(int(np.arange(10).sum()))'"),('plot',"python3 -c 'import matplotlib; matplotlib.use(\"Agg\"); import matplotlib.pyplot as plt; plt.plot([1,2,3],[1,4,9]); plt.savefig(\"probe.png\"); plt.close(); import os; print(os.path.getsize(\"probe.png\") > 100)'"),('subprocess',"python3 -c 'import subprocess; print(subprocess.check_output([\"echo\",\"native-child\"], text=True).strip())'")]

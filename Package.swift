@@ -33,7 +33,6 @@ let linked: [Target] = [
   .target(
     name: "Nanocode",
     dependencies: ["NanocodeCore", "NanocodeAppHost"],
-    resources: [.copy("Resources/shell")],
     linkerSettings: [
       .linkedFramework("Security"),
       .linkedFramework("SystemConfiguration"),

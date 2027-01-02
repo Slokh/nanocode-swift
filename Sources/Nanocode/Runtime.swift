@@ -418,10 +418,7 @@ public final class NanocodeRuntime: @unchecked Sendable {
     self.dataDirectory = dataDirectory
     try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
     router = Router()
-    guard let shell = Bundle.module.url(forResource: "shell", withExtension: nil) else {
-      throw NanocodeError("the shell's JavaScript is missing from the package")
-    }
-    let config: [String: JSON] = ["data_dir": .string(dataDirectory.path), "shell": .string(shell.path)]
+    let config: [String: JSON] = ["data_dir": .string(dataDirectory.path)]
     let bridge: Bridge
     do {
       bridge = try startBridge(start: JSON.object(config).data(), outlet: Outlet(router))

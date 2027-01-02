@@ -36,12 +36,11 @@ assert manifest['url']==url and manifest['fingerprint']==fingerprint,'manifest i
 assert digest(archive)==manifest['checksum']==proof['checksum'],'archive checksum'
 assert proof['fingerprint']==fingerprint,'qualification fingerprint'
 assert proof['core']==json.loads(pathlib.Path('sdk-revision.json').read_text())['revision'],'qualified SDK'
-assert proof['ts']==json.loads(pathlib.Path('ts-revision.json').read_text())['revision'],'qualified shell'
 assert subprocess.check_output(['git','-C','../nanocodex','rev-parse','HEAD'],text=True).strip()==proof['core'],'SDK checkout revision'
 assert not subprocess.check_output(['git','-C','../nanocodex','status','--porcelain','--untracked-files=no'],text=True).strip(),'dirty SDK checkout'
 checks={'swift','without_ffi','console','offline_shell','c','python','demo_macos','demo_ios','ios_runtime','macos_runtime','xcframework'}
 assert set(proof['checks'])==checks and all(v is True for v in proof['checks'].values()),'incomplete qualification'
-inputs={pathlib.Path(p) for p in ['Cargo.toml','Cargo.lock','sdk-revision.json','ts-revision.json','rust-toolchain.toml','scripts/build-ffi.sh','.cargo/config.toml','Package.swift']}
+inputs={pathlib.Path(p) for p in ['Cargo.toml','Cargo.lock','sdk-revision.json','rust-toolchain.toml','scripts/build-ffi.sh','.cargo/config.toml','Package.swift']}
 for directory in ['include','src','Sources']:
  inputs.update(p for p in pathlib.Path(directory).rglob('*') if p.is_file())
 assert set(proof['source_hashes'])=={str(p) for p in inputs},'qualification input set'

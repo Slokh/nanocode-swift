@@ -2,7 +2,7 @@
 
 Build, qualify and publish are separate operations. `publish-ffi.sh` never builds. It accepts an already qualified archive and a trusted local qualification record. It does not independently run the runtime checks recorded in that record. Existing workflows remain until a complete local replacement is available.
 
-Use Xcode 26, XcodeGen, the Rust toolchain and targets in `rust-toolchain.toml`, Python 3.11 or newer, `gh`, `jq` and `curl`. Keep the SDK sibling at the revision in `sdk-revision.json` with no tracked changes. Verify the TypeScript release and shell bundle against `ts-revision.json` before qualification. Preserve the existing Rust wrappers and cache; do not clear wrapper variables or start a second build over the same outputs.
+Use Xcode 26, XcodeGen, the Rust toolchain and targets in `rust-toolchain.toml`, Python 3.11 or newer, `gh`, `jq` and `curl`. Keep the SDK sibling at the revision in `sdk-revision.json` with no tracked changes. Preserve the existing Rust wrappers and cache; do not clear wrapper variables or start a second build over the same outputs.
 
 ## Build and qualify
 

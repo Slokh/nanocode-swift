@@ -21,7 +21,7 @@ pub struct Ran {
 pub struct Shell;
 
 impl Shell {
-    pub fn new(_cwd: PathBuf, _cache: PathBuf, _sources: PathBuf) -> Self {
+    pub fn new(_cwd: PathBuf, _cache: PathBuf) -> Self {
         Self
     }
 

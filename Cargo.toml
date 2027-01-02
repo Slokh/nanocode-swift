@@ -18,7 +18,7 @@ bench = false
 
 [features]
 default = ["simulated-shell"]
-simulated-shell = ["dep:nanocode-python", "dep:rquickjs", "dep:wasmi"]
+simulated-shell = ["dep:nanocode-bytes", "dep:nanocode-python", "dep:nanocode-shell", "dep:nanocode-workspace"]
 
 [dependencies]
 nanocode = { path = "../nanocodex/crates/nanocode", default-features = false, features = ["antigravity", "codex", "local-cells", "pi", "subagents"] }
@@ -33,7 +33,10 @@ nanocode-tool-runtime = { path = "../nanocodex/crates/integrations/tool-runtime"
 nanocode-mcp = { path = "../nanocodex/crates/core/mcp" }
 nanocode-mcp-tools = { path = "../nanocodex/crates/integrations/mcp-tools" }
 nanocode-http = { path = "../nanocodex/crates/core/http" }
+nanocode-bytes = { path = "../nanocodex/crates/core/bytes", optional = true }
 nanocode-python = { path = "../nanocodex/crates/core/python", optional = true }
+nanocode-shell = { path = "../nanocodex/crates/core/shell", optional = true }
+nanocode-workspace = { path = "../nanocodex/crates/runtime/workspace", optional = true }
 mpp = { version = "0.20", default-features = false, features = ["client", "tempo", "sqlite", "reqwest-rustls-tls-no-provider"] }
 async-trait = "0.1.89"
 base64 = "0.22"
@@ -44,9 +47,7 @@ k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"]
 libc = "0.2.186"
 rand = "0.9"
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "stream", "rustls-no-provider"] }
-rquickjs = { version = "0.14.0", optional = true }
 rusqlite = { version = "0.41", features = ["bundled"] }
-wasmi = { version = "2.0.0", default-features = false, features = ["std", "validate", "stable", "auto-dispatch"], optional = true }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 sha1 = "0.11.0"
@@ -62,9 +63,6 @@ nanocode-home = { path = "../nanocodex/crates/core/home" }
 nanocode-psh = { path = "../nanocodex/crates/integrations/psh" }
 nanocode-psh-embedded = { path = "../nanocodex/crates/integrations/psh-embedded" }
 psh = { package = "nanocode-psh-shell", path = "../nanocodex/crates/patches/psh/crates/psh" }
-
-[target.'cfg(target_os = "ios")'.dependencies]
-rquickjs = { version = "0.14.0", features = ["bindgen"], optional = true }
 
 [patch.crates-io]
 serde_derive = { path = "../nanocodex/crates/core/serde-derive" }
@@ -114,32 +112,11 @@ codegen-units = 16
 panic = "unwind"
 strip = "debuginfo"
 
-[profile.release.package.wasmi]
-codegen-units = 1
-
-[profile.release.package.wasmi_core]
-codegen-units = 1
-
-[profile.release.package.wasmi_ir]
-codegen-units = 1
-
 [profile.dist]
 inherits = "release"
 opt-level = "s"
 lto = "fat"
 codegen-units = 1
-
-[profile.dist.package.rquickjs-sys]
-opt-level = 3
-
-[profile.dist.package.wasmi]
-opt-level = 3
-
-[profile.dist.package.wasmi_core]
-opt-level = 3
-
-[profile.dist.package.wasmi_ir]
-opt-level = 3
 
 [profile.dist.package.miniz_oxide]
 opt-level = 3
