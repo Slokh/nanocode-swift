@@ -3,27 +3,29 @@ import Security
 
 public struct WalletRecord: Codable, Sendable, Hashable {
   public let account: String
-  public let key: String
   public let keyAddress: String
   public let expiry: Double
-  public let authorization: JSON
+  public let credentials: JSON
 
   public var expired: Bool { expiry <= Date().timeIntervalSince1970 }
 
   init?(_ json: JSON) {
-    guard let account = json["account"]?.string, let key = json["key"]?.string,
-          let keyAddress = json["key_address"]?.string, let expiry = json["expiry"]?.number,
-          let authorization = json["authorization"] else { return nil }
+    guard let account = json["account"]?.string, json["private_key"]?.string != nil,
+          let keyAddress = json["key_authorization"]?["keyId"]?.string,
+          let expiry = Self.quantity(json["key_authorization"]?["expiry"]) else { return nil }
     self.account = account
-    self.key = key
     self.keyAddress = keyAddress
     self.expiry = expiry
-    self.authorization = authorization
+    credentials = json
   }
 
-  var json: JSON {
-    ["account": .string(account), "key": .string(key), "key_address": .string(keyAddress),
-     "expiry": .number(expiry), "authorization": authorization]
+  var json: JSON { credentials }
+
+  static func quantity(_ value: JSON?) -> Double? {
+    if let number = value?.number { return number }
+    guard let text = value?.string, text.hasPrefix("0x"), let number = UInt64(text.dropFirst(2), radix: 16)
+    else { return nil }
+    return Double(number)
   }
 }
 

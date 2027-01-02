@@ -51,7 +51,7 @@ pub enum Command {
         timeout_ms: Option<u64>,
     },
     WalletConnect(wallet::Meta),
-    WalletUse(wallet::Record),
+    WalletUse(Value),
     WalletForget {},
     Payments {},
     FundingUrl {
@@ -96,6 +96,13 @@ pub async fn execute(host: &Arc<Host>, command: Command) -> Result<Value, String
             Ok(host.payments.status())
         }
         Command::Payments {} => Ok(host.payments.status()),
-        Command::FundingUrl { account } => Ok(Value::String(wallet::funding_url(&account))),
+        Command::FundingUrl { account } => {
+            let account = account.parse().map_err(|error| format!("account: {error}"))?;
+            Ok(Value::String(nanocode_app_payments::deposit_url(
+                account,
+                host.payments.network().chain_id(),
+                None,
+            )))
+        }
     }
 }

@@ -7,7 +7,12 @@ use serde_json::Value;
 
 use nanocode_app_host::host::AppCore;
 
-use crate::{hand::Hands, payments::Payments, runner::Runners, shell::Shell};
+use crate::{
+    hand::Hands,
+    payments::{Channels, Network, Payments},
+    runner::Runners,
+    shell::Shell,
+};
 
 #[derive(Debug, uniffi::Error)]
 pub enum AppHostError {
@@ -187,7 +192,10 @@ fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
         .thread_name("nanocode")
         .build()
         .map_err(|error| error.to_string())?;
-    let payments = Payments::new(start.data_dir.join("payments"));
+    let payments = Payments::new(
+        Network::Mainnet,
+        Channels::File(start.data_dir.join("payments").join("channels.db")),
+    );
     let host = Arc::new_cyclic(|host: &std::sync::Weak<Host>| Host {
         me: host.clone(),
         core: AppCore::new(
@@ -213,7 +221,12 @@ fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
         payments,
         logins: Atom::default(),
     });
-    host.payments.attach(&host);
+    let weak = Arc::downgrade(&host);
+    host.payments.on_change(move |message| {
+        if let Some(host) = weak.upgrade() {
+            host.emit(&message);
+        }
+    });
     Ok(Handle { host, runtime })
 }
 

@@ -24,8 +24,7 @@ impl Accounts for Host {
     }
 
     fn paid(&self, service: Service, url: &str) -> Result<SharedLayer, String> {
-        let layer = self.payments.layer(service, url)?;
-        Ok(SharedLayer(Arc::new(layer)))
+        Ok(self.payments.layer(service, url))
     }
 
     fn claude_plan(&self) -> Result<Arc<dyn ClaudeAuthProvider>, String> {
@@ -90,10 +89,7 @@ impl nanocode_app_host::host::Host for Host {
             if paid {
                 servers.extend(crate::payments::Payments::paid_servers());
             }
-            let me = self.me()?;
-            self.payments
-                .mcp_tools(&servers, crate::mcp::Credentials::of(&me))
-                .await
+            crate::payments::mcp_tools(&self.me()?, &servers).await
         })
     }
 }
