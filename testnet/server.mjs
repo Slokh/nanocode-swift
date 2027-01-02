@@ -1,8 +1,11 @@
 import http from 'node:http'
 import { Mppx, NodeListener, Request as Incoming, tempo } from 'mppx/server'
+import { privateKeyToAccount } from 'viem/accounts'
+
+const account = privateKeyToAccount(process.env.SERVER_KEY)
 
 const mppx = Mppx.create({
-  methods: [tempo({ recipient: process.env.RECIPIENT, testnet: true })],
+  methods: [tempo({ account, recipient: account.address, testnet: true })],
   secretKey: process.env.MPP_SECRET_KEY,
   realm: 'testnet-check',
 })

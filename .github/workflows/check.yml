@@ -30,7 +30,10 @@ jobs:
       - name: Pay a test-network service with test money
         working-directory: nanocode-swift/testnet
         run: |
-          export RECIPIENT="0x$(openssl rand -hex 20)"
+          export SERVER_KEY="0x$(openssl rand -hex 32)"
+          address=$(node -e "import('viem/accounts').then(m => console.log(m.privateKeyToAccount(process.env.SERVER_KEY).address))")
+          curl -s https://rpc.moderato.tempo.xyz -H 'content-type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tempo_fundAddress\",\"params\":[\"$address\"]}"
+          sleep 5
           export MPP_SECRET_KEY="$(openssl rand -base64 32)"
           node server.mjs > server.log 2>&1 &
           sleep 3
