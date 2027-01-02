@@ -1,3 +1,4 @@
+use nanocode_app_host::session::text;
 use std::{
     cell::RefCell,
     collections::BTreeMap,
@@ -41,7 +42,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use tokio::sync::oneshot;
 
-use crate::{files::local, session::text};
+use crate::files::local;
 
 mod python;
 mod wasm;

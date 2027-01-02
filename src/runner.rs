@@ -1,3 +1,4 @@
+use nanocode_app_host::session::text;
 use std::{
     collections::BTreeMap,
     path::PathBuf,
@@ -15,7 +16,7 @@ use serde_json::{Value, json};
 
 use nanocode_app_host::settings::{HostTool, WorkspaceTools};
 
-use crate::{bridge::Host, session::text};
+use crate::bridge::Host;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -101,7 +102,7 @@ pub async fn start(host: &Arc<Host>, start: Start) -> Result<Value, String> {
         .await
         .map_err(|error| format!("create {}: {error}", directory.display()))?;
     let mut tools = crate::hand::workspace_tools(&directory, start.workspace_tools, &host.shell)?;
-    for tool in crate::tools::tools(host, start.tools) {
+    for tool in nanocode_app_host::host::host_tools(&host.core, start.tools) {
         tools = tools
             .add_shared_tool(Arc::new(tool) as Arc<dyn Tool>)
             .map_err(text)?;

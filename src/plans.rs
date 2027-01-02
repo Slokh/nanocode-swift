@@ -1,3 +1,4 @@
+use nanocode_app_host::session::text;
 use std::{
     future::Future,
     pin::Pin,
@@ -21,7 +22,7 @@ use serde_json::{Value, json};
 
 use nanocode_app_host::{providers::no_google_plan, settings::Provider};
 
-use crate::{bridge::Host, session::text};
+use crate::bridge::Host;
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 

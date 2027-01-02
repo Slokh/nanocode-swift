@@ -25,7 +25,9 @@ use nanocode_python::{
 use serde::Deserialize;
 
 use super::{Message, STACK, STOPPED};
-use crate::{files::local, session::text};
+use nanocode_app_host::session::text;
+
+use crate::files::local;
 
 pub const ROOT: &str = "/usr/local/lib/python3.14";
 

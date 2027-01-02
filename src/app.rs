@@ -23,7 +23,7 @@ use tokio::sync::Notify;
 
 use nanocode_sync::Slot;
 
-use crate::session::{Shared, Storage, described, text};
+use nanocode_app_host::session::{Shared, Storage, described, text};
 
 #[derive(Debug, uniffi::Error)]
 pub enum AppHostError {
@@ -368,7 +368,10 @@ async fn open(settings: AppSettings, host: Arc<dyn AppHost>) -> Result<Arc<Live>
     tokio::fs::create_dir_all(&workspace)
         .await
         .map_err(|error| format!("create {}: {error}", workspace.display()))?;
-    let storage = Storage::open(&data_dir).await?;
+    let sql = crate::sqlite::SqliteSql::open_async(data_dir.join("nanocode.sqlite"))
+        .await
+        .map_err(text)?;
+    let storage = Storage::open(Arc::new(sql)).await?;
     let handler = Arc::new(HostTools {
         host: Arc::clone(&host),
         approval: settings

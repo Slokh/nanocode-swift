@@ -1,3 +1,4 @@
+use nanocode_app_host::session::text;
 use std::sync::{Arc, Weak};
 
 use async_trait::async_trait;
@@ -9,7 +10,7 @@ use serde_json::{Value, json};
 
 use nanocode_app_host::settings::McpServerConfig;
 
-use crate::{bridge::Host, session::text};
+use crate::bridge::Host;
 
 #[derive(Serialize, Deserialize)]
 struct Stored {

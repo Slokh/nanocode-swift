@@ -11,16 +11,11 @@ use nanocode_mcp_tools::McpLogin;
 use nanocode_sync::{Atom, Slot};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio::sync::{OnceCell, oneshot};
+use tokio::sync::oneshot;
 
-use crate::{
-    command::{self, Command},
-    hand::Hands,
-    payments::Payments,
-    runner::Runners,
-    session::{Sessions, Storage},
-    shell::Shell,
-};
+use nanocode_app_host::host::AppCore;
+
+use crate::{command, hand::Hands, payments::Payments, runner::Runners, shell::Shell};
 
 #[uniffi::export(with_foreign)]
 pub trait BridgeOutlet: Send + Sync {
@@ -46,16 +41,15 @@ pub struct Start {
 }
 
 pub struct Host {
+    me: std::sync::Weak<Host>,
     outlet: Outlet,
     calls: Atom<BTreeMap<u64, Arc<Slot<Pending>>>>,
     next: AtomicU64,
     pub data_dir: PathBuf,
-    pub storage: OnceCell<Arc<Storage>>,
-    pub sessions: Sessions,
+    pub core: Arc<AppCore>,
     pub hands: Hands,
     pub runners: Runners,
     pub payments: Payments,
-    pub rules: nanocode_app_host::approvals::Rules,
     pub logins: Atom<BTreeMap<String, Arc<Slot<McpLogin>>>>,
     pub shell: Arc<Shell>,
 }
@@ -72,6 +66,12 @@ impl Drop for Forget<'_> {
 }
 
 impl Host {
+    pub fn me(&self) -> Result<Arc<Self>, String> {
+        self.me
+            .upgrade()
+            .ok_or_else(|| "the app stopped".to_owned())
+    }
+
     pub fn emit(&self, message: &impl Serialize) {
         match serde_json::to_vec(message) {
             Ok(bytes) => self.outlet.send(&bytes),
@@ -106,18 +106,6 @@ impl Host {
         slot.take()
             .is_some_and(|sender| sender.send(result).is_ok())
     }
-
-    pub async fn storage(&self) -> Result<Arc<Storage>, String> {
-        self.storage
-            .get_or_try_init(|| async {
-                tokio::fs::create_dir_all(&self.data_dir)
-                    .await
-                    .map_err(|error| format!("create {}: {error}", self.data_dir.display()))?;
-                Storage::open(&self.data_dir).await.map(Arc::new)
-            })
-            .await
-            .cloned()
-    }
 }
 
 pub struct Handle {
@@ -129,7 +117,7 @@ pub struct Handle {
 struct Envelope {
     #[serde(default)]
     id: Option<u64>,
-    command: Command,
+    command: command::Any,
 }
 
 #[derive(Serialize)]
@@ -246,7 +234,12 @@ fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
         .build()
         .map_err(|error| error.to_string())?;
     let payments = Payments::new(start.data_dir.join("payments"));
-    let host = Arc::new(Host {
+    let host = Arc::new_cyclic(|host: &std::sync::Weak<Host>| Host {
+        me: host.clone(),
+        core: AppCore::new(
+            host.clone() as std::sync::Weak<dyn nanocode_app_host::host::Host>,
+            start.data_dir.clone(),
+        ),
         outlet,
         calls: Atom::default(),
         next: AtomicU64::new(1),
@@ -256,12 +249,9 @@ fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
             start.shell,
         )),
         data_dir: start.data_dir,
-        storage: OnceCell::new(),
-        sessions: Sessions::default(),
         hands: Hands::default(),
         runners: Runners::default(),
         payments,
-        rules: Arc::default(),
         logins: Atom::default(),
     });
     host.payments.attach(&host);
@@ -288,7 +278,7 @@ fn receive(host: &Arc<Host>, runtime: &tokio::runtime::Handle, bytes: &[u8]) {
         }
     };
     runtime.spawn(async move {
-        let result = command::execute(&host, envelope.command).await;
+        let result = command::run(&host, envelope.command).await;
         if let Some(id) = envelope.id {
             match &result {
                 Ok(value) => host.emit(&Reply {
@@ -356,7 +346,7 @@ fn stop(handle: Handle) {
     handle.runtime.block_on(async move {
         host.hands.stop_all().await;
         host.runners.stop_all().await;
-        host.sessions.close_all().await;
+        host.core.stop().await;
     });
     handle.host.shell.stop();
     handle

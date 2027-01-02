@@ -1,86 +1,95 @@
-use std::{
-    path::{Path, PathBuf},
-    sync::{Arc, Weak},
-};
+use std::{path::Path, sync::Arc};
 
-use nanocode::{claude::ClaudeAuthProvider, codex::OpenAiAuth, http::Sender};
+use nanocode::{
+    Tool, claude::ClaudeAuthProvider, codex::OpenAiAuth, durability::Sql, http::Sender,
+};
 use nanocode_app_host::{
-    approvals::{ApprovalRequest, Approver, BoxFuture, Decision},
+    approvals::BoxFuture,
+    host::ModelSender,
     layers::SharedLayer,
     providers::{Accounts, Service},
+    session::text,
+    settings::{HostShell, McpServerConfig},
 };
-use serde_json::json;
+use nanocode_process_contracts::FileHost;
+use serde_json::Value;
 
-use crate::{bridge::Host, session::text};
+use crate::{bridge::Host, sqlite::SqliteSql};
 
-pub struct AppAccounts {
-    host: Weak<Host>,
-    data_dir: PathBuf,
-}
-
-impl AppAccounts {
-    pub fn of(host: &Arc<Host>) -> Self {
-        Self {
-            host: Arc::downgrade(host),
-            data_dir: host.data_dir.clone(),
-        }
-    }
-
-    fn host(&self) -> Result<Arc<Host>, String> {
-        self.host
-            .upgrade()
-            .ok_or_else(|| "the app stopped".to_owned())
-    }
-}
-
-impl Accounts for AppAccounts {
+impl Accounts for Host {
     fn data_dir(&self) -> &Path {
         &self.data_dir
     }
 
     fn model(&self) -> Arc<dyn Sender> {
-        Arc::new(crate::model::HostSender(self.host.clone()))
+        Arc::new(ModelSender(Arc::downgrade(&self.core)))
     }
 
     fn paid(&self, service: Service, url: &str) -> Result<SharedLayer, String> {
-        let layer = self.host()?.payments.layer(service, url)?;
+        let layer = self.payments.layer(service, url)?;
         Ok(SharedLayer(Arc::new(layer)))
     }
 
     fn claude_plan(&self) -> Result<Arc<dyn ClaudeAuthProvider>, String> {
-        crate::plans::claude_provider(&self.host()?)
+        crate::plans::claude_provider(&self.me()?)
     }
 
     fn chatgpt_plan(&self) -> BoxFuture<'_, Result<OpenAiAuth, String>> {
-        Box::pin(async move { crate::plans::chatgpt_auth(&self.host()?).await })
+        Box::pin(async move { crate::plans::chatgpt_auth(&self.me()?).await })
     }
 }
 
-pub struct AppApprover(pub Weak<Host>);
+impl nanocode_app_host::host::Host for Host {
+    fn emit(&self, message: Value) {
+        Host::emit(self, &message);
+    }
 
-impl Approver for AppApprover {
-    fn ask(&self, request: ApprovalRequest) -> BoxFuture<'_, Result<Decision, String>> {
+    fn call(&self, kind: String, body: Value) -> BoxFuture<'_, Result<Value, String>> {
+        Box::pin(async move { Host::call(self, &kind, body).await })
+    }
+
+    fn files(&self) -> Arc<dyn FileHost> {
+        Arc::new(crate::files::NativeFiles)
+    }
+
+    fn shell(&self) -> Arc<dyn HostShell> {
+        Arc::new(crate::shell::Simulated(Arc::clone(&self.shell)))
+    }
+
+    fn today(&self) -> fn() -> String {
+        crate::files::today
+    }
+
+    fn create_dir<'a>(&'a self, path: &'a Path) -> BoxFuture<'a, Result<(), String>> {
         Box::pin(async move {
-            let host = self
-                .0
-                .upgrade()
-                .ok_or_else(|| "the app stopped".to_owned())?;
-            let body = serde_json::to_value(&request).map_err(text)?;
-            let reply = host.call("approval", body).await?;
-            serde_json::from_value(reply).map_err(text)
+            tokio::fs::create_dir_all(path)
+                .await
+                .map_err(|error| format!("create {}: {error}", path.display()))
         })
     }
 
-    fn will_edit(&self, session_id: String, paths: Vec<String>) -> BoxFuture<'_, ()> {
+    fn sql(&self) -> BoxFuture<'_, Result<Arc<dyn Sql>, String>> {
         Box::pin(async move {
-            if let Some(host) = self.0.upgrade() {
-                let _ = host
-                    .call(
-                        "will_edit",
-                        json!({"session_id": session_id, "paths": paths}),
-                    )
-                    .await;
+            let sql = SqliteSql::open_async(self.data_dir.join("nanocode.sqlite"))
+                .await
+                .map_err(text)?;
+            Ok(Arc::new(sql) as Arc<dyn Sql>)
+        })
+    }
+
+    fn mcp_tools(
+        &self,
+        mut servers: Vec<McpServerConfig>,
+        paid: bool,
+    ) -> BoxFuture<'_, Result<Vec<Arc<dyn Tool>>, String>> {
+        Box::pin(async move {
+            if paid {
+                servers.extend(crate::payments::Payments::paid_servers());
             }
+            let me = self.me()?;
+            self.payments
+                .mcp_tools(&servers, crate::mcp::Credentials::of(&me))
+                .await
         })
     }
 }
