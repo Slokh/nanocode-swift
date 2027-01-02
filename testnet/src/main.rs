@@ -209,6 +209,22 @@ async fn run(base: String, rounds: u32) -> Result<(), String> {
     if opened.read(|opened| *opened) {
         return Err("the reopened wallet opened a new channel instead of reusing the kept one".into());
     }
+    let any = Payments::new(Network::Testnet, Channels::Memory);
+    any.on_change(|message| println!("any: {message}"));
+    any.install(&credentials)?;
+    let layer = any.paying(50_000);
+    for path in ["responses", "session", "session"] {
+        let (status, body) = call(&layer, &sender, &format!("{base}/{path}")).await;
+        println!("any {path}: {status} {body}");
+        if status != 200 {
+            return Err(format!("any {path} was not paid: {status} {body}"));
+        }
+    }
+    let closed = any.close().await;
+    println!("closed: {closed:?}");
+    if !closed.iter().any(|closing| closing["state"] == "closed") {
+        return Err("closing the session channel failed".into());
+    }
     let after = balance(&client, &account).await;
     println!("pathUSD after: {after} (spent {})", funded.saturating_sub(after));
     println!("status: {}", payments.status());
