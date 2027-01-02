@@ -1,4 +1,0 @@
-module nanocode_swiftFFI {
-    header "nanocode_swiftFFI.h"
-    export *
-}

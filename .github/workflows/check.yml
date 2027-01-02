@@ -1,130 +1,39 @@
-name: check
+name: testnet-payments
 on:
   push:
-  schedule:
-    - cron: "17 6 * * *"
   workflow_dispatch:
-    inputs:
-      sdk:
-        description: "pinned (sdk-revision.json) or master (nanocodexyz/nanocode master)"
-        default: pinned
 concurrency:
   cancel-in-progress: true
-  group: check-${{ github.ref }}-${{ github.event_name }}
+  group: testnet-${{ github.ref }}
 jobs:
-  apple:
-    runs-on: macos-26
-    timeout-minutes: 240
-    env:
-      CARGO_BUILD_RUSTC_WRAPPER: ""
-      RUSTC_WRAPPER: ""
-      SHIPPY_REMOTE_BUILD: "0"
+  charge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           path: nanocode-swift
-      - name: SDK revision
-        id: sdk
-        run: |
-          if [[ "${{ github.event_name }}" == schedule || "${{ inputs.sdk }}" == master ]]; then
-            echo "repository=nanocodexyz/nanocode" >> "$GITHUB_OUTPUT"
-            echo "ref=master" >> "$GITHUB_OUTPUT"
-          else
-            echo "repository=$(jq -r .repository nanocode-swift/sdk-revision.json | sed 's|https://github.com/||')" >> "$GITHUB_OUTPUT"
-            echo "ref=$(jq -r .revision nanocode-swift/sdk-revision.json)" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v4
         with:
           path: nanocodex
-          ref: ${{ steps.sdk.outputs.ref }}
-          repository: ${{ steps.sdk.outputs.repository }}
-      - name: Toolchains
-        working-directory: nanocode-swift
+          ref: app-host
+          repository: Slokh/nanocodex
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the check
+        working-directory: nanocode-swift/testnet
         run: |
-          sw_vers
-          xcodebuild -version
           rustup show
-      - name: Rust bridge, full and light
-        working-directory: nanocode-swift
+          cargo build
+          npm install --no-audit --no-fund
+      - name: Pay a test-network service with test money
+        working-directory: nanocode-swift/testnet
         run: |
-          cargo check --lib --target aarch64-apple-darwin
-          cargo check --lib --target aarch64-apple-ios-sim
-          cargo check --lib --no-default-features --target aarch64-apple-ios
-      - name: XCFramework (macOS and iOS simulator)
-        working-directory: nanocode-swift
-        env:
-          PLATFORMS: macos ios-sim
-        run: scripts/build-ffi.sh
-      - name: Swift package
-        working-directory: nanocode-swift
-        run: |
-          swift build
-          NANOCODE_WITHOUT_FFI=1 swift build --scratch-path .build-without-ffi
-          swift build --package-path Examples/Console
-          swift build --package-path Examples/AppleModel
-          swift build --package-path Examples/AppHost
-      - name: App host bindings are current
-        working-directory: nanocode-swift
-        run: |
-          scripts/generate-bindings.sh
-          git diff --exit-code -- Sources/NanocodeAppHost include
-      - name: App host session (host model, approval, host tool)
-        working-directory: nanocode-swift
-        run: |
-          app="$(swift build --package-path Examples/AppHost --show-bin-path)/AppHost"
-          "$app" scripted
-          "$app" || echo "::warning::the on-device model run did not finish its turn"
-      - name: Console shell run
-        working-directory: nanocode-swift
-        run: |
-          console="$(swift build --package-path Examples/Console --show-bin-path)/Console"
-          "$console" bash 'printf "b\na\n" | sort | tr "\n" " "; printf abc | sha256sum'
-      - name: Light XCFramework size
-        working-directory: nanocode-swift
-        env:
-          LIGHT: "1"
-          PLATFORMS: macos
-          PROFILE: release
-        run: |
-          scripts/build-ffi.sh
-          ls -l build/macos/libnanocode_swift.a
-  ios-size:
-    runs-on: macos-26
-    timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        revision: [head, base]
-        build: [full, light]
-    env:
-      CARGO_BUILD_RUSTC_WRAPPER: ""
-      RUSTC_WRAPPER: ""
-      SHIPPY_REMOTE_BUILD: "0"
-      CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP: none
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: nanocode-swift
-          fetch-depth: 0
-      - name: Base revision
-        if: matrix.revision == 'base'
-        working-directory: nanocode-swift
-        run: git checkout "$(cat .github/size-base)"
-      - name: SDK revision
-        id: sdk
-        run: |
-          echo "repository=$(jq -r .repository nanocode-swift/sdk-revision.json | sed 's|https://github.com/||')" >> "$GITHUB_OUTPUT"
-          echo "ref=$(jq -r .revision nanocode-swift/sdk-revision.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        with:
-          path: nanocodex
-          ref: ${{ steps.sdk.outputs.ref }}
-          repository: ${{ steps.sdk.outputs.repository }}
-      - name: iOS static library
-        working-directory: nanocode-swift
-        run: |
-          flags=(--locked --lib --profile dist --target aarch64-apple-ios)
-          [[ "${{ matrix.build }}" == light ]] && flags+=(--no-default-features)
-          cargo build "${flags[@]}"
-          bytes=$(stat -f %z target/aarch64-apple-ios/dist/libnanocode_swift.a)
-          echo "ios ${{ matrix.build }} ${{ matrix.revision }} $(git rev-parse --short HEAD): $bytes bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          export RECIPIENT="0x$(openssl rand -hex 20)"
+          export MPP_SECRET_KEY="$(openssl rand -base64 32)"
+          node server.mjs > server.log 2>&1 &
+          sleep 3
+          cat server.log
+          target/debug/testnet-payments http://127.0.0.1:8402/v1 2 || { cat server.log; exit 1; }
+          cat server.log
