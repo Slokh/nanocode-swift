@@ -1,7 +1,6 @@
 #![allow(clippy::missing_safety_doc)]
 
 mod accounts;
-pub mod app;
 pub mod bridge;
 mod capabilities;
 mod catalog;

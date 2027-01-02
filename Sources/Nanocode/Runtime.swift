@@ -126,19 +126,22 @@ public struct HostTool: Sendable {
   public let description: String
   public let parameters: JSON
   public let content: Bool
+  public let needsApproval: Bool
   public let run: @Sendable (ToolCall) async throws -> ToolResult
 
-  public init(name: String, description: String, parameters: JSON, content: Bool = false,
+  public init(name: String, description: String, parameters: JSON, content: Bool = false, needsApproval: Bool = false,
               run: @escaping @Sendable (ToolCall) async throws -> ToolResult) {
     self.name = name
     self.description = description
     self.parameters = parameters
     self.content = content
+    self.needsApproval = needsApproval
     self.run = run
   }
 
   var definition: JSON {
-    ["name": .string(name), "description": .string(description), "parameters": parameters, "content": .bool(content)]
+    ["name": .string(name), "description": .string(description), "parameters": parameters, "content": .bool(content),
+     "needs_approval": .bool(needsApproval)]
   }
 }
 

@@ -1,6 +1,6 @@
 import Foundation
 import FoundationModels
-import NanocodeAppHost
+import Nanocode
 import NanocodeAppleModel
 
 let instructions = "You send notes for the user. Use send_note once with who it is to and the text, then answer in one short sentence."
@@ -8,56 +8,30 @@ let question = "Send Sam a note that lunch is at noon."
 let useApple = SystemLanguageModel.default.isAvailable && CommandLine.arguments.dropFirst().first != "scripted"
 print("apple model availability: \(SystemLanguageModel.default.availability), using \(useApple ? "apple on-device model" : "scripted model")")
 
-final class Host: AppHost, @unchecked Sendable {
+final class Tally: @unchecked Sendable {
   let lock = NSLock()
   var modelCalls = 0
   var approvals: [ApprovalRequest] = []
   var toolRuns: [ToolCall] = []
-  var kinds: [String: Int] = [:]
-  var finished: [String: String] = [:]
   var failures: [String] = []
+}
 
-  func emit(event: SessionEvent) {
-    lock.withLock {
-      switch event {
-      case .logged(_, _, let kind, _): kinds["logged:" + kind, default: 0] += 1
-      case .live(_, _, let kind, _): kinds["live:" + kind, default: 0] += 1
-      case .turnFinished(let requestId, let reportJson): finished[requestId] = reportJson
-      case .driving: break
-      case .failed(let message): failures.append(message)
-      }
-    }
+func answer(_ request: ModelRequest) async throws -> ModelResponse {
+  tally.lock.withLock { tally.modelCalls += 1 }
+  let body = (try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: Any]) ?? [:]
+  let messages = body["messages"] as? [[String: Any]] ?? []
+  let answered = ((messages.last?["content"] as? [[String: Any]]) ?? []).contains { $0["type"] as? String == "tool_result" }
+  let move: (tool: String?, input: [String: String], text: String)
+  if useApple {
+    let tools = answered ? [] : [AppleModelTool(name: "send_note", description: "Send a note.", fields: ["text", "to"])]
+    let chosen = try await AppleOnDeviceModel.move(instructions: instructions + "\n\nReply with one move. To use a tool, set tool to its name and fill in what it takes. To reply, set tool to \"answer\" and write the reply in text.", prompt: transcript(messages), tools: tools)
+    move = (chosen.tool, chosen.input, chosen.text)
+  } else if answered {
+    move = (nil, [:], "I sent Sam the note.")
+  } else {
+    move = ("send_note", ["to": "Sam", "text": "Lunch is at noon."], "")
   }
-
-  func callModel(request: ModelRequest) async throws -> ModelResponse {
-    lock.withLock { modelCalls += 1 }
-    let body = (try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: Any]) ?? [:]
-    let messages = body["messages"] as? [[String: Any]] ?? []
-    let answered = ((messages.last?["content"] as? [[String: Any]]) ?? []).contains { $0["type"] as? String == "tool_result" }
-    let move: (tool: String?, input: [String: String], text: String)
-    if useApple {
-      let tools = answered ? [] : [AppleModelTool(name: "send_note", description: "Send a note.", fields: ["text", "to"])]
-      let chosen = try await AppleOnDeviceModel.move(instructions: instructions + "\n\nReply with one move. To use a tool, set tool to its name and fill in what it takes. To reply, set tool to \"answer\" and write the reply in text.", prompt: transcript(messages), tools: tools)
-      move = (chosen.tool, chosen.input, chosen.text)
-    } else if answered {
-      move = (nil, [:], "I sent Sam the note.")
-    } else {
-      move = ("send_note", ["to": "Sam", "text": "Lunch is at noon."], "")
-    }
-    return ModelResponse(status: 200, headers: ["content-type": "text/event-stream"], body: stream(tool: move.tool, input: move.input, text: move.text))
-  }
-
-  func askApproval(request: ApprovalRequest) async -> ApprovalAnswer {
-    lock.withLock { approvals.append(request) }
-    print("approval asked: \(request.tool) \(request.argumentsJson)")
-    return .allow
-  }
-
-  func runTool(call: ToolCall) async throws -> String {
-    lock.withLock { toolRuns.append(call) }
-    print("tool ran: \(call.name) \(call.inputJson)")
-    return #"{"sent":true}"#
-  }
+  return ModelResponse(status: 200, headers: ["content-type": "text/event-stream"], body: stream(tool: move.tool, input: move.input, text: move.text))
 }
 
 func transcript(_ messages: [[String: Any]]) -> String {
@@ -109,34 +83,55 @@ func stream(tool: String?, input: [String: String], text: String) -> String {
   }.joined()
 }
 
-let host = Host()
+let tally = Tally()
 let directory = FileManager.default.temporaryDirectory.appendingPathComponent("app-host-\(UUID().uuidString)", isDirectory: true)
 let started = Date()
-let session = try await startSession(
-  settings: AppSettings(
-    dataDir: directory.path, sessionId: UUID().uuidString.lowercased(), model: "anthropic/apple-on-device", instructions: instructions,
-    tools: [AppTool(
-      name: "send_note", description: "Send a note to someone.",
-      parametersJson: #"{"type":"object","properties":{"to":{"type":"string"},"text":{"type":"string"}},"required":["to","text"]}"#,
-      needsApproval: true)]),
-  host: host)
-print("session \(session.sessionId()) started in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
-let requestID = UUID().uuidString.lowercased()
-print("send: \(try await session.send(requestId: requestID, text: question))")
-let deadline = Date().addingTimeInterval(180)
-var report: String?
-while Date() < deadline {
-  report = host.lock.withLock { host.finished[requestID] }
-  if report != nil { break }
-  try await Task.sleep(for: .milliseconds(100))
+let runtime = try NanocodeRuntime(dataDirectory: directory)
+runtime.setModel { try await answer($0) }
+runtime.setApprovalHandler { request in
+  tally.lock.withLock { tally.approvals.append(request) }
+  print("approval asked: \(request.tool) \(request.arguments)")
+  return .allow
 }
-await session.stop()
-let (calls, approvals, runs, kinds, failures) = host.lock.withLock { (host.modelCalls, host.approvals.count, host.toolRuns.count, host.kinds, host.failures) }
-print("turn report: \(report ?? "none")")
+let sendNote = HostTool(
+  name: "send_note", description: "Send a note to someone.",
+  parameters: ["type": "object", "properties": ["to": ["type": "string"], "text": ["type": "string"]], "required": ["to", "text"]],
+  needsApproval: true
+) { call in
+  tally.lock.withLock { tally.toolRuns.append(call) }
+  print("tool ran: \(call.name) \(call.input)")
+  return .json(["sent": true])
+}
+runtime.register([sendNote])
+let session = try await runtime.open(SessionConfiguration(
+  provider: .pi, model: "anthropic/apple-on-device", instructions: instructions, authentication: .host,
+  subagents: false, workspaceTools: .none, tools: [sendNote], webSearch: false, environment: nil))
+print("session \(session.id) opened in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+let requestID = Identifier.uuidv7()
+let events = session.events
+try await session.submit(question, requestID: requestID)
+let watch = Task {
+  for await event in events {
+    if case .turn(let json) = event {
+      let turn = TurnReport(json)
+      if turn.requestID == requestID || turn.requestID.isEmpty { return turn }
+    }
+    if case .failure(let error) = event { tally.lock.withLock { tally.failures.append(error) } }
+  }
+  return nil as TurnReport?
+}
+let timeout = Task {
+  try await Task.sleep(for: .seconds(180))
+  watch.cancel()
+}
+let report = await watch.value
+timeout.cancel()
+try await session.close()
+let (calls, approvals, runs, failures) = tally.lock.withLock { (tally.modelCalls, tally.approvals.count, tally.toolRuns.count, tally.failures) }
+print("turn report: \(report.map { "\($0.status) \($0.message ?? $0.error ?? "")" } ?? "none")")
 print("model calls \(calls), approvals \(approvals), tool runs \(runs), failures \(failures)")
-print("events: \(kinds.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))")
 print("turn took \(Int(Date().timeIntervalSince(started) * 1000)) ms")
-guard report != nil, failures.isEmpty, approvals == 1, runs == 1, calls >= 2 else {
+guard let report, report.error == nil, failures.isEmpty, approvals == 1, runs == 1, calls >= 2 else {
   print("FAILED")
   exit(1)
 }

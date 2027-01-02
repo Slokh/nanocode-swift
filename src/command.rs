@@ -13,13 +13,6 @@ use crate::{bridge::Host, hand, mcp, runner, wallet};
 #[serde(rename_all = "snake_case")]
 pub enum Command {
     Models {},
-    Reply {
-        id: u64,
-        #[serde(default)]
-        ok: Option<Value>,
-        #[serde(default)]
-        error: Option<String>,
-    },
     McpSignIn(McpServerConfig),
     McpSignInWait {
         server: String,
@@ -66,30 +59,9 @@ pub enum Command {
     },
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub enum Any {
-    Session(nanocode_app_host::command::Command),
-    Platform(Command),
-}
-
-pub async fn run(host: &Arc<Host>, command: Any) -> Result<Value, String> {
-    match command {
-        Any::Session(command) => nanocode_app_host::command::execute(&host.core, command).await,
-        Any::Platform(command) => execute(host, command).await,
-    }
-}
-
 pub async fn execute(host: &Arc<Host>, command: Command) -> Result<Value, String> {
     match command {
         Command::Models {} => Ok(crate::catalog::models()),
-        Command::Reply { id, ok, error } => {
-            let result = match error {
-                Some(error) => Err(error),
-                None => Ok(ok.unwrap_or(Value::Null)),
-            };
-            Ok(Value::Bool(host.resolve(id, result)))
-        }
         Command::McpSignIn(server) => mcp::sign_in(host, server).await,
         Command::McpSignInWait { server } => mcp::finish(host, &server).await,
         Command::PlanSignIn {

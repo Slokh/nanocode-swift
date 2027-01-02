@@ -1,21 +1,34 @@
-use std::{
-    collections::BTreeMap,
-    path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
-};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 use nanocode_mcp_tools::McpLogin;
 use nanocode_sync::{Atom, Slot};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use tokio::sync::oneshot;
+use serde_json::Value;
 
 use nanocode_app_host::host::AppCore;
 
-use crate::{command, hand::Hands, payments::Payments, runner::Runners, shell::Shell};
+use crate::{hand::Hands, payments::Payments, runner::Runners, shell::Shell};
+
+#[derive(Debug, uniffi::Error)]
+pub enum AppHostError {
+    Failed { message: String },
+}
+
+impl std::fmt::Display for AppHostError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Failed { message } => formatter.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for AppHostError {}
+
+impl From<String> for AppHostError {
+    fn from(message: String) -> Self {
+        Self::Failed { message }
+    }
+}
 
 #[uniffi::export(with_foreign)]
 pub trait BridgeOutlet: Send + Sync {
@@ -23,15 +36,13 @@ pub trait BridgeOutlet: Send + Sync {
 }
 
 #[derive(Clone)]
-struct Outlet(Arc<dyn BridgeOutlet>);
+pub struct Outlet(Arc<dyn BridgeOutlet>);
 
 impl Outlet {
-    fn send(&self, bytes: &[u8]) {
-        self.0.receive(bytes.to_vec());
+    pub fn send(&self, bytes: Vec<u8>) {
+        self.0.receive(bytes);
     }
 }
-
-type Pending = oneshot::Sender<Result<Value, String>>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,9 +53,7 @@ pub struct Start {
 
 pub struct Host {
     me: std::sync::Weak<Host>,
-    outlet: Outlet,
-    calls: Atom<BTreeMap<u64, Arc<Slot<Pending>>>>,
-    next: AtomicU64,
+    pub outlet: Outlet,
     pub data_dir: PathBuf,
     pub core: Arc<AppCore>,
     pub hands: Hands,
@@ -52,17 +61,6 @@ pub struct Host {
     pub payments: Payments,
     pub logins: Atom<BTreeMap<String, Arc<Slot<McpLogin>>>>,
     pub shell: Arc<Shell>,
-}
-
-struct Forget<'a>(&'a Host, u64);
-
-impl Drop for Forget<'_> {
-    fn drop(&mut self) {
-        let id = self.1;
-        self.0.calls.update(|calls| {
-            calls.remove(&id);
-        });
-    }
 }
 
 impl Host {
@@ -73,60 +71,17 @@ impl Host {
     }
 
     pub fn emit(&self, message: &impl Serialize) {
-        match serde_json::to_vec(message) {
-            Ok(bytes) => self.outlet.send(&bytes),
-            Err(error) => {
-                let fallback =
-                    json!({"log": format!("could not encode a message for the host: {error}")});
-                if let Ok(bytes) = serde_json::to_vec(&fallback) {
-                    self.outlet.send(&bytes);
-                }
-            }
-        }
+        self.core.emit(message);
     }
 
     pub async fn call(&self, kind: &str, body: Value) -> Result<Value, String> {
-        let id = self.next.fetch_add(1, Ordering::Relaxed);
-        let (sender, receiver) = oneshot::channel();
-        let slot = Arc::new(Slot::new(Some(sender)));
-        self.calls.update(|calls| {
-            calls.insert(id, Arc::clone(&slot));
-        });
-        let _forget = Forget(self, id);
-        self.emit(&json!({"call": {"id": id, "kind": kind, "body": body}}));
-        receiver
-            .await
-            .map_err(|_| format!("the app did not answer its {kind} call"))?
-    }
-
-    pub fn resolve(&self, id: u64, result: Result<Value, String>) -> bool {
-        let Some(slot) = self.calls.read(|calls| calls.get(&id).cloned()) else {
-            return false;
-        };
-        slot.take()
-            .is_some_and(|sender| sender.send(result).is_ok())
+        self.core.call(kind, body).await
     }
 }
 
 pub struct Handle {
     host: Arc<Host>,
     runtime: tokio::runtime::Runtime,
-}
-
-#[derive(Deserialize)]
-struct Envelope {
-    #[serde(default)]
-    id: Option<u64>,
-    command: command::Any,
-}
-
-#[derive(Serialize)]
-struct Reply<'a> {
-    reply: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    ok: Option<&'a Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    error: Option<&'a str>,
 }
 
 struct Platform {
@@ -241,8 +196,6 @@ fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
             start.data_dir.clone(),
         ),
         outlet,
-        calls: Atom::default(),
-        next: AtomicU64::new(1),
         shell: Arc::new(Shell::new(
             start.data_dir.join("workspace"),
             start.data_dir.join("shell"),
@@ -258,44 +211,6 @@ fn start(start: Start, outlet: Outlet) -> Result<Handle, String> {
     Ok(Handle { host, runtime })
 }
 
-fn receive(host: &Arc<Host>, runtime: &tokio::runtime::Handle, bytes: &[u8]) {
-    let host = Arc::clone(host);
-    let envelope = match serde_json::from_slice::<Envelope>(bytes) {
-        Ok(envelope) => envelope,
-        Err(error) => {
-            let id = serde_json::from_slice::<Value>(bytes)
-                .ok()
-                .and_then(|value| value.get("id").and_then(Value::as_u64));
-            match id {
-                Some(id) => host.emit(&Reply {
-                    reply: id,
-                    ok: None,
-                    error: Some(&format!("command: {error}")),
-                }),
-                None => host.emit(&json!({"log": format!("unreadable command: {error}")})),
-            }
-            return;
-        }
-    };
-    runtime.spawn(async move {
-        let result = command::run(&host, envelope.command).await;
-        if let Some(id) = envelope.id {
-            match &result {
-                Ok(value) => host.emit(&Reply {
-                    reply: id,
-                    ok: Some(value),
-                    error: None,
-                }),
-                Err(error) => host.emit(&Reply {
-                    reply: id,
-                    ok: None,
-                    error: Some(error),
-                }),
-            }
-        }
-    });
-}
-
 #[derive(uniffi::Object)]
 pub struct Bridge {
     host: Arc<Host>,
@@ -307,7 +222,7 @@ pub struct Bridge {
 pub fn start_bridge(
     start: Vec<u8>,
     outlet: Arc<dyn BridgeOutlet>,
-) -> Result<Arc<Bridge>, crate::app::AppHostError> {
+) -> Result<Arc<Bridge>, AppHostError> {
     let started = serde_json::from_slice::<Start>(&start)
         .map_err(|error| format!("start configuration: {error}"))
         .and_then(|config| self::start(config, Outlet(outlet)))?;
@@ -322,7 +237,8 @@ pub fn start_bridge(
 impl Bridge {
     pub fn send(&self, message: Vec<u8>) {
         if !self.handle.is_empty() {
-            receive(&self.host, &self.runtime, &message);
+            let _entered = self.runtime.enter();
+            self.host.core.receive(&message);
         }
     }
 

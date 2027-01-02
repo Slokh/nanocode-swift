@@ -68,7 +68,7 @@ jobs:
         run: |
           scripts/generate-bindings.sh
           git diff --exit-code -- Sources/NanocodeAppHost include
-      - name: App host session over UniFFI
+      - name: App host session (host model, approval, host tool)
         working-directory: nanocode-swift
         run: |
           app="$(swift build --package-path Examples/AppHost --show-bin-path)/AppHost"

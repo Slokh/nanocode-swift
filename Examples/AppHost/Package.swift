@@ -8,7 +8,7 @@ let package = Package(
   targets: [
     .executableTarget(
       name: "AppHost",
-      dependencies: [.product(name: "NanocodeAppHost", package: "nanocode-swift"), .product(name: "NanocodeAppleModel", package: "nanocode-swift")],
+      dependencies: [.product(name: "Nanocode", package: "nanocode-swift"), .product(name: "NanocodeAppleModel", package: "nanocode-swift")],
       swiftSettings: [.swiftLanguageMode(.v5)]
     ),
   ]

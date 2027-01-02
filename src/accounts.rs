@@ -1,14 +1,12 @@
 use std::{path::Path, sync::Arc};
 
-use nanocode::{
-    Tool, claude::ClaudeAuthProvider, codex::OpenAiAuth, durability::Sql, http::Sender,
-};
+use nanocode::{Tool, claude::ClaudeAuthProvider, codex::OpenAiAuth, http::Sender};
 use nanocode_app_host::{
     approvals::BoxFuture,
     host::ModelSender,
     layers::SharedLayer,
     providers::{Accounts, Service},
-    session::text,
+    session::{SharedSql, text},
     settings::{HostShell, McpServerConfig},
 };
 use nanocode_process_contracts::FileHost;
@@ -40,12 +38,16 @@ impl Accounts for Host {
 }
 
 impl nanocode_app_host::host::Host for Host {
-    fn emit(&self, message: Value) {
-        Host::emit(self, &message);
+    fn send(&self, message: Vec<u8>) {
+        self.outlet.send(message);
     }
 
-    fn call(&self, kind: String, body: Value) -> BoxFuture<'_, Result<Value, String>> {
-        Box::pin(async move { Host::call(self, &kind, body).await })
+    fn platform(&self, command: Value) -> BoxFuture<'_, Result<Value, String>> {
+        Box::pin(async move {
+            let command =
+                serde_json::from_value(command).map_err(|error| format!("command: {error}"))?;
+            crate::command::execute(&self.me()?, command).await
+        })
     }
 
     fn files(&self) -> Arc<dyn FileHost> {
@@ -68,12 +70,12 @@ impl nanocode_app_host::host::Host for Host {
         })
     }
 
-    fn sql(&self) -> BoxFuture<'_, Result<Arc<dyn Sql>, String>> {
+    fn sql(&self) -> BoxFuture<'_, Result<Arc<dyn SharedSql>, String>> {
         Box::pin(async move {
             let sql = SqliteSql::open_async(self.data_dir.join("nanocode.sqlite"))
                 .await
                 .map_err(text)?;
-            Ok(Arc::new(sql) as Arc<dyn Sql>)
+            Ok(Arc::new(sql) as Arc<dyn SharedSql>)
         })
     }
 
