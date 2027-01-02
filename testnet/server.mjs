@@ -38,8 +38,8 @@ const handler = async (request) => {
     const response = await stream(request)
     if (response.status === 402) return response.challenge
     return response.withReceipt(async function* () {
-      yield 'event: message\ndata: {"delta":"one"}\n\n'
-      yield 'event: message\ndata: {"delta":"two"}\n\n'
+      yield '{"delta":"one"}'
+      yield '{"delta":"two"}'
     })
   }
   const paid = path.endsWith('/session') ? session : charge
